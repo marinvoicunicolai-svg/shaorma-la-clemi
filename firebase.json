@@ -4,7 +4,13 @@
     "ignore": [
       "firebase.json",
       "**/.*",
-      "**/node_modules/**"
+      "**/node_modules/**",
+      "admin/**",
+      "server.js",
+      "package.json",
+      "package-lock.json",
+      "*.xlsx",
+      "assets/1*"
     ]
   }
 }

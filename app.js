@@ -5,6 +5,9 @@
   var STORAGE_KEY = "clemi-lang";
   var currentLang = "ro";
 
+  // Meniu implicit folosit daca products.json nu poate fi incarcat (ex. deschidere directa din fisier).
+  var FALLBACK_MENU = {"categories":[{"id":"lipie","name":"Shaorma la lipie","nameEn":"Shaorma wraps"},{"id":"farfurie","name":"Shaorma la farfurie","nameEn":"Shaorma plates"},{"id":"meniuri","name":"Meniuri","nameEn":"Combos"},{"id":"bauturi","name":"Băuturi","nameEn":"Drinks"},{"id":"extra","name":"Extra & Garnituri","nameEn":"Sides & Extras"}],"products":[{"id":"prod-1","category":"lipie","name":"Shaorma Pui","nameEn":"Chicken Shaorma","price":30,"weight":"120g carne","weightEn":"120g meat","description":"Carne de pui (120g), lipie, cartofi, legume și sosuri","descriptionEn":"Chicken meat (120g), pita, fries, vegetables and sauces","allergens":"","allergensEn":"","badge":"","badgeEn":"","badgeStyle":"","image":"","available":true},{"id":"prod-2","category":"lipie","name":"Shaorma Vită-Curcan","nameEn":"Beef & Turkey Shaorma","price":35,"weight":"120g carne","weightEn":"120g meat","description":"Carne vită-curcan (120g), lipie, cartofi, legume și sosuri","descriptionEn":"Beef and turkey meat (120g), pita, fries, vegetables and sauces","allergens":"","allergensEn":"","badge":"","badgeEn":"","badgeStyle":"","image":"","available":true},{"id":"prod-3","category":"lipie","name":"Shaorma Pui Mare","nameEn":"Large Chicken Shaorma","price":"34 – 43","weight":"180g carne","weightEn":"180g meat","description":"Carne de pui (180g), lipie, cartofi, legume și sosuri","descriptionEn":"Chicken meat (180g), pita, fries, vegetables and sauces","allergens":"","allergensEn":"","badge":"","badgeEn":"","badgeStyle":"","image":"","available":true},{"id":"prod-4","category":"lipie","name":"Shaorma Vită-Curcan Mare","nameEn":"Large Beef & Turkey Shaorma","price":"39 – 48","weight":"180g carne","weightEn":"180g meat","description":"Carne vită-curcan (180g), lipie, cartofi, legume și sosuri","descriptionEn":"Beef and turkey meat (180g), pita, fries, vegetables and sauces","allergens":"","allergensEn":"","badge":"","badgeEn":"","badgeStyle":"","image":"","available":true},{"id":"prod-5","category":"lipie","name":"Cheese Kebab Pui","nameEn":"Chicken Cheese Kebab","price":35,"weight":"120g carne","weightEn":"120g meat","description":"Carne de pui (120g), lipie, cartofi, legume, sosuri, cheddar și mozzarella","descriptionEn":"Chicken meat (120g), pita, fries, vegetables, sauces, cheddar and mozzarella","allergens":"","allergensEn":"","badge":"","badgeEn":"","badgeStyle":"","image":"","available":true},{"id":"prod-6","category":"lipie","name":"Cheese Kebab Vită-Curcan","nameEn":"Beef & Turkey Cheese Kebab","price":40,"weight":"120g carne","weightEn":"120g meat","description":"Carne vită-curcan (120g), lipie, cartofi, legume, sosuri, cheddar și mozzarella","descriptionEn":"Beef and turkey meat (120g), pita, fries, vegetables, sauces, cheddar and mozzarella","allergens":"","allergensEn":"","badge":"","badgeEn":"","badgeStyle":"","image":"","available":true},{"id":"prod-7","category":"farfurie","name":"Shaorma la Farfurie Pui","nameEn":"Chicken Shaorma Plate","price":"38 – 46","weight":"200g carne","weightEn":"200g meat","description":"Carne de pui (200g), lipie, cartofi, legume și sosuri","descriptionEn":"Chicken meat (200g), pita, fries, vegetables and sauces","allergens":"","allergensEn":"","badge":"","badgeEn":"","badgeStyle":"","image":"","available":true},{"id":"prod-8","category":"farfurie","name":"Shaorma la Farfurie Vită-Curcan","nameEn":"Beef & Turkey Shaorma Plate","price":43,"weight":"200g carne","weightEn":"200g meat","description":"Carne vită-curcan (200g), lipie, cartofi, legume și sosuri","descriptionEn":"Beef and turkey meat (200g), pita, fries, vegetables and sauces","allergens":"","allergensEn":"","badge":"","badgeEn":"","badgeStyle":"","image":"","available":true},{"id":"prod-9","category":"meniuri","name":"Meniu Crispy","nameEn":"Crispy Menu","price":40,"weight":"350g (200g crispy + 150g cartofi)","weightEn":"350g (200g crispy + 150g fries)","description":"Crispy de pui (200g), cartofi (150g), 2 sosuri la alegere","descriptionEn":"Crispy chicken (200g), fries (150g), 2 sauces of your choice","allergens":"","allergensEn":"","badge":"","badgeEn":"","badgeStyle":"","image":"","available":true},{"id":"prod-10","category":"bauturi","name":"Fanta","nameEn":"Fanta","price":10,"weight":"330ml","weightEn":"330ml","description":"","descriptionEn":"","allergens":"","allergensEn":"","badge":"","badgeEn":"","badgeStyle":"","image":"","available":true},{"id":"prod-11","category":"bauturi","name":"Coca-Cola Zero","nameEn":"Coca-Cola Zero","price":10,"weight":"330ml","weightEn":"330ml","description":"","descriptionEn":"","allergens":"","allergensEn":"","badge":"","badgeEn":"","badgeStyle":"","image":"","available":true},{"id":"prod-12","category":"bauturi","name":"Apă Plată Dorna","nameEn":"Dorna Still Water","price":8,"weight":"500ml","weightEn":"500ml","description":"","descriptionEn":"","allergens":"","allergensEn":"","badge":"","badgeEn":"","badgeStyle":"","image":"","available":true},{"id":"prod-13","category":"bauturi","name":"Apă Minerală Dorna","nameEn":"Dorna Sparkling Water","price":8,"weight":"500ml","weightEn":"500ml","description":"","descriptionEn":"","allergens":"","allergensEn":"","badge":"","badgeEn":"","badgeStyle":"","image":"","available":true},{"id":"prod-14","category":"extra","name":"Cartofi prăjiți","nameEn":"French Fries","price":10,"weight":"150g + 2 sosuri la alegere","weightEn":"150g + 2 sauces of choice","description":"","descriptionEn":"","allergens":"","allergensEn":"","badge":"","badgeEn":"","badgeStyle":"","image":"","available":true},{"id":"prod-15","category":"extra","name":"Extra carne pui","nameEn":"Extra Chicken Meat","price":4,"weight":"50g","weightEn":"50g","description":"","descriptionEn":"","allergens":"","allergensEn":"","badge":"","badgeEn":"","badgeStyle":"","image":"","available":true},{"id":"prod-16","category":"extra","name":"Extra carne vită-curcan","nameEn":"Extra Beef-Turkey Meat","price":6,"weight":"50g","weightEn":"50g","description":"","descriptionEn":"","allergens":"","allergensEn":"","badge":"","badgeEn":"","badgeStyle":"","image":"","available":true}]};
+
   function cleanPhone(value) {
     return String(value || "").replace(/[^\d+]/g, "");
   }
@@ -202,11 +205,11 @@
 
   function setupMenuTabs() {
     var tabs = Array.prototype.slice.call(document.querySelectorAll(".tab"));
-    var groups = Array.prototype.slice.call(document.querySelectorAll(".menu-group"));
 
     tabs.forEach(function (tab) {
       tab.addEventListener("click", function () {
         var category = tab.getAttribute("data-category");
+        var groups = Array.prototype.slice.call(document.querySelectorAll(".menu-group"));
 
         tabs.forEach(function (item) {
           var isActive = item === tab;
@@ -423,6 +426,97 @@
     });
   }
 
+  function escapeHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function renderMenu(data) {
+    var container = document.getElementById("menu-groups");
+    if (!container || !data || !Array.isArray(data.categories) || !Array.isArray(data.products)) {
+      return;
+    }
+
+    var html = "";
+    data.categories.forEach(function (cat) {
+      var items = data.products.filter(function (p) {
+        return p.category === cat.id;
+      });
+      if (!items.length) {
+        return;
+      }
+
+      html += '<div class="menu-group" data-group="' + escapeHtml(cat.id) + '">';
+      html += '<h3 class="group-title"><span data-en="' + escapeHtml(cat.nameEn || cat.name) + '">' + escapeHtml(cat.name) + "</span></h3>";
+      html += '<div class="products">';
+
+      items.forEach(function (item) {
+        var isOut = item.available === false;
+        html += '<article class="product' + (isOut ? " is-unavailable" : "") + '" data-category="' + escapeHtml(item.category) + '">';
+        if (item.image) {
+          html += '<div class="product-thumb"><img src="' + escapeHtml(item.image) + '" alt="' + escapeHtml(item.name) + '" loading="lazy"></div>';
+        }
+        html += '<div class="product-top">';
+        html += '<h4><span data-en="' + escapeHtml(item.nameEn || item.name) + '">' + escapeHtml(item.name) + "</span></h4>";
+        html += '<span class="price" data-en="' + escapeHtml(item.price) + ' RON">' + escapeHtml(item.price) + " lei</span>";
+        html += "</div>";
+
+        html += '<p class="product-meta">';
+        if (item.weight) {
+          html += '<span class="weight" data-en="' + escapeHtml(item.weightEn || item.weight) + '">' + escapeHtml(item.weight) + "</span>";
+        }
+        if (isOut) {
+          html += '<span class="badge badge-out"><span data-en="Out of stock">Indisponibil</span></span>';
+        } else if (item.badge) {
+          var badgeClass = "badge" + (item.badgeStyle ? " " + escapeHtml(item.badgeStyle) : "");
+          html += '<span class="' + badgeClass + '"><span data-en="' + escapeHtml(item.badgeEn || item.badge) + '">' + escapeHtml(item.badge) + "</span></span>";
+        }
+        html += "</p>";
+
+        if (item.description) {
+          html += '<p class="product-ingredients"><strong><span data-en="Ingredients:">Ingrediente:</span></strong> <span data-en="' + escapeHtml(item.descriptionEn || item.description) + '">' + escapeHtml(item.description) + "</span></p>";
+        }
+        if (item.allergens) {
+          html += '<p class="product-allergens"><strong><span data-en="Allergens:">Alergeni:</span></strong> <span data-en="' + escapeHtml(item.allergensEn || item.allergens) + '">' + escapeHtml(item.allergens) + "</span></p>";
+        }
+        html += "</article>";
+      });
+
+      html += "</div></div>";
+    });
+
+    container.innerHTML = html;
+    applyLanguage(currentLang);
+  }
+
+  function loadMenu() {
+    var container = document.getElementById("menu-groups");
+    if (!container) {
+      return;
+    }
+    fetch("products.json?v=" + Date.now())
+      .then(function (res) {
+        if (!res.ok) {
+          throw new Error("HTTP " + res.status);
+        }
+        return res.json();
+      })
+      .then(function (data) {
+        if (!data || !Array.isArray(data.categories) || !Array.isArray(data.products) || !data.products.length) {
+          renderMenu(FALLBACK_MENU);
+          return;
+        }
+        renderMenu(data);
+      })
+      .catch(function (err) {
+        console.warn("Nu am putut încărca products.json, folosesc meniul implicit:", err);
+        renderMenu(FALLBACK_MENU);
+      });
+  }
+
   function setupYear() {
     var year = String(new Date().getFullYear());
     document.querySelectorAll("[data-year]").forEach(function (element) {
@@ -439,6 +533,7 @@
     setupAnpcIcons();
     setupLanguageSwitch();
     setupMenuTabs();
+    loadMenu();
     setupHeaderScroll();
     setupSlotMachine();
     setupYear();

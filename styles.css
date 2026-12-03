@@ -149,6 +149,16 @@ h4 {
   box-shadow: 0 6px 18px rgba(240, 168, 30, 0.35);
 }
 
+.brand-mark.brand-logo {
+  width: auto;
+  height: 38px;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  object-fit: contain;
+  mix-blend-mode: lighten;
+}
+
 .brand-text {
   font-size: 1.02rem;
   line-height: 1.05;
@@ -1843,4 +1853,31 @@ body.legal-page {
     transform: translateY(105vh) rotate(540deg);
     opacity: 0;
   }
+}
+
+
+/* Produse indisponibile & imagini produse */
+.product.is-unavailable {
+  opacity: 0.48;
+  filter: grayscale(0.65);
+}
+
+.badge-out {
+  background: #6b7280;
+  color: #ffffff;
+}
+
+.product-thumb {
+  margin-bottom: 12px;
+  border-radius: 12px;
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.product-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
