@@ -1,0 +1,107 @@
+# AGENTS.md — Shaorma La Clemi
+
+Ghid pentru viitoarele sesiuni de lucru. **Nu face commit decât dacă utilizatorul o cere explicit.**
+
+## Pornire locală
+
+```bash
+npm start        # rulează server.js pe http://localhost:3000
+```
+
+`server.js` (Express) este serverul de dezvoltare: servește fișierele statice din rădăcină **și** API-ul local.
+Login admin implicit: `admin` / `clemi2026` (suprascrie cu `ADMIN_USER` / `ADMIN_PASSWORD`).
+Baza de date SQLite: `data/clemi.db` (git-ignored, creată automat).
+
+Nu există lint/typecheck configurat în proiect. Verifică JS cu `node --check <fisier>.js`.
+
+## Structura rădăcinii
+
+Rădăcina folderului **este** root-ul de hosting Firebase (`firebase.json` → `"public": "."`).
+Fișierele web stau direct în rădăcină — nu muta nimic în `src/` sau `public/`.
+
+| Cale | Rol |
+|---|---|
+| `index.html` | Pagina principală (meniu, livrare, recenzii, locație) |
+| `styles.css` | Tot CSS-ul paginii principale |
+| `app.js` | JS-ul paginii principale (meniu, limba, linkuri, header) |
+| `site-config.js` | Config global expus ca `window.SITE_CONFIG` (telefon, URL-uri, adresă) |
+| `products.json` | Meniul (citit de `app.js` și de `GET /api/products`) |
+| `surpriza/` | Mini-jocul păcănele, pagina izolată `/surpriza/` |
+| `admin/` | Panoul de administrare (`admin/index.html`, `admin.js`, `admin.css`) |
+| `functions/` | Firebase Functions (`api`) — implementarea din producție a acelorași endpoint-uri |
+| `firestore.rules` | Reguli Firestore (modificate doar intenționat) |
+| `firebase.json` | Hosting + rewrites + functions + firestore |
+| `robots.txt` | Blochează `/surpriza/` și `/admin/` la crawlere |
+| `legal.html` | Termeni, confidențialitate, alergeni |
+| `server.js` | Server local Express (nu se deployează; blocat de static host) |
+| `assets/` | Imagini (`logo.jpeg`, `hero-shaorma*.jpg`, produse) |
+| `data/` | SQLite local (git-ignored) |
+
+## Pagina `/surpriza/`
+
+Creată prin extragerea mini-jocului din pagina principală. Nu re-integra jocul în `index.html`.
+
+- `surpriza/index.html` — HTML-ul jocului + header cu switch RO/EN + buton de întoarcere + footer cu disclaimer
+- `surpriza/surpriza.css` — tot CSS-ul `.slot-*` / confetti (mutat din `styles.css`); încarcă și `../styles.css` pentru stilurile de bază
+- `surpriza/surpriza.js` — logica jocului + schimbarea limbii (IIFE proprie, independent de `app.js`)
+
+Detalii importante:
+
+- `<meta name="robots" content="noindex, nofollow">` în `<head>` — **păstrează-l**.
+- `robots.txt` (rădăcină) conține `Disallow: /surpriza/` și `Disallow: /admin/`.
+- Butonul „← Înapoi la meniu / Back to menu" → `/` (bilingv, `data-ro` / `data-en`).
+- Footer: promoție 100% gratuită, fără bani reali, premii exclusiv produse/reduceri Shaorma La Clemi.
+- Căile relative din pagină: `../styles.css`, `../site-config.js`, `../assets/logo.jpeg`.
+
+## Butonul plutitor (pagina principală)
+
+- Markup: `index.html`, ultima parte a `<body>`, clasa `.surprise-fab`, `href="/surpriza/"`.
+- Atribute bilingve: `data-ro="🎁 Surpriza Zilei"` / `data-en="🎁 Daily Surprise"`.
+- CSS: `styles.css`, regula `.surprise-fab` (lângă `.sticky-bar`).
+  - mobil: `position: fixed; right: 16px; bottom: 85px;` (deasupra barei Call/Order, `z-index: 70`)
+  - desktop `@media (min-width: 768px)`: `right: 24px; bottom: 24px;`
+  - culori: fundal `#f5b942`, text `#0d0d0d`.
+- Este tradus automat de `applyLanguage()` din `app.js` (ca orice element cu `data-en`).
+
+## Legătura cu `/admin/` (fluxul premiilor)
+
+1. `surpriza/surpriza.js` apelează `POST /api/spin` → primește `prizeId`, `symbol`, `prizeRo`, `prizeEn`, `code`.
+2. Codul se salvează în `localStorage` sub cheia `clemi_slot_daily_v2` (o rotire pe zi per dispozitiv).
+3. La revendicarea pe WhatsApp: `POST /api/codes/:code/claim-click` (trimis cu `navigator.sendBeacon`).
+4. QR-ul din rezultat duce către panoul de validare:
+   `https://shaorma-la-clemi-ro-7aae1.web.app/admin/#codes?code=<CODE>`
+5. În `/admin/`, codul se marchează ca folosit prin `POST /api/codes/:code/use` (necesită autentificare).
+
+Endpoint-uri API (identice local în `server.js` și în producție în `functions/index.js`):
+
+| Endpoint | Acces | Rol |
+|---|---|---|
+| `POST /api/spin` | public | Generează premiul + codul unic |
+| `POST /api/codes/:code/claim-click` | public | Marchează click-ul WhatsApp |
+| `GET /api/products` | public | Meniu |
+| `GET /api/codes` | `requireAuth` | Listă coduri pentru admin |
+| `POST /api/codes/:code/use` | `requireAuth` | Validează un cod |
+| `POST /api/login`, `/api/logout`, `GET /api/auth/status` | public | Sesiune admin (cookie `clemi_session`) |
+
+**Dacă modifici API-ul, schimbă atât `server.js` (local), cât și `functions/index.js` (producție).**
+
+## Firebase
+
+- Hosting: root-ul repo-ului, rewrites pentru `/admin`, `/admin/**` → `admin/index.html` și `/api/**` → function `api` (europe-west1).
+- Nu este nevoie de rewrite pentru `/surpriza/`: folderul are `index.html`, deci e servit direct.
+- Firestore: `firestore.rules`. Functions: `functions/` (nodejs22).
+- Deploy: `firebase deploy` (doar la cerere).
+
+## Limba (RO/EN)
+
+- Mecanism: atribute `data-en` pe element; textul inițional devine `data-ro` la prima aplicare.
+- Stare în `localStorage` sub cheia `clemi-lang` (împărtășită de `/` și `/surpriza/`).
+- Switch-ul: butoane `.lang-btn` cu `data-lang="ro" | "en"`.
+- `surpriza/surpriza.js` are propria copie a logicii de limbă — ține-o în sincron cu `app.js` dacă schimbi mecanismul.
+
+## Convenții
+
+- Fără comentarii în cod, fără emoji în fișierele de cod (emoji doar în conținutul UI existent).
+- Stil: JS clasic (ES5-ish, `var`, funcții) pentru compatibilitate; CSS cu variabile din `:root`.
+- Nu introduce bundle-uri/npm în frontend — totul este vanilla, scripturi cu `defer`.
+- Nu expune `server.js`, `data/`, `firebase.json` prin static host ( deja blocat în `server.js` ).

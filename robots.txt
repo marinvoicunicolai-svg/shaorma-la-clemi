@@ -1,0 +1,3 @@
+User-agent: *
+Disallow: /surpriza/
+Disallow: /admin/

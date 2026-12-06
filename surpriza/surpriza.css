@@ -1,0 +1,263 @@
+/* Surpriza Zilei – mini-joc păcănele (pagina /surpriza/) */
+
+.surprise-page-body {
+  padding-bottom: 0;
+}
+
+.section-head h1 {
+  margin-top: 12px;
+  font-size: clamp(1.8rem, 6.4vw, 3rem);
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+  font-weight: 900;
+}
+
+.surprise-back-row {
+  display: flex;
+  justify-content: center;
+  margin-top: 26px;
+}
+
+.surprise-back {
+  min-width: min(320px, 100%);
+}
+
+.surprise-footer {
+  padding-top: 28px;
+}
+
+.surprise-disclaimer {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 14px 16px;
+  border: 1px solid rgba(255, 201, 60, 0.28);
+  border-radius: 14px;
+  background: rgba(255, 201, 60, 0.07);
+  color: var(--muted);
+  font-size: 0.86rem;
+  text-align: center;
+}
+
+.surprise-footer-bottom {
+  margin-top: 16px;
+  color: var(--muted-2);
+  font-size: 0.72rem;
+  text-align: center;
+}
+
+@media (max-width: 899px) {
+  body {
+    padding-bottom: 0;
+  }
+}
+
+/* Păcănelele lui Clemi */
+.slot-section {
+  position: relative;
+  overflow: hidden;
+}
+
+.slot-machine {
+  max-width: 560px;
+  margin-inline: auto;
+  padding: 24px 20px;
+  border-radius: 24px;
+  border: 2px solid var(--gold);
+  background: linear-gradient(180deg, rgba(28, 20, 16, 0.96), rgba(14, 10, 8, 0.98));
+  box-shadow:
+    0 0 24px rgba(255, 201, 60, 0.28),
+    0 0 48px rgba(217, 45, 32, 0.24),
+    inset 0 0 22px rgba(255, 201, 60, 0.08);
+  text-align: center;
+}
+
+.slot-marquee {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin-bottom: 16px;
+  font-size: 1.25rem;
+  opacity: 0.85;
+}
+
+.slot-reels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.slot-reel {
+  height: 104px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  border: 2px solid rgba(255, 201, 60, 0.55);
+  background: #0b0908;
+  box-shadow: inset 0 8px 18px rgba(0, 0, 0, 0.8), 0 0 14px rgba(217, 45, 32, 0.2);
+  font-size: 2.8rem;
+  line-height: 1;
+  user-select: none;
+  transition: transform 0.15s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.slot-reel.is-spinning {
+  border-color: var(--red);
+  box-shadow: inset 0 8px 18px rgba(0, 0, 0, 0.8), 0 0 18px rgba(217, 45, 32, 0.55);
+  animation: slotPulse 0.14s infinite alternate;
+}
+
+.slot-reel.is-locked {
+  border-color: var(--gold);
+  box-shadow: inset 0 8px 18px rgba(0, 0, 0, 0.8), 0 0 18px rgba(255, 201, 60, 0.45);
+}
+
+@keyframes slotPulse {
+  from {
+    transform: translateY(-2px) scale(0.98);
+  }
+  to {
+    transform: translateY(2px) scale(1.02);
+  }
+}
+
+.slot-spin-btn {
+  width: 100%;
+  min-height: 54px;
+  font-size: 1.05rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  box-shadow: 0 0 20px rgba(255, 201, 60, 0.35);
+}
+
+.slot-spin-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.slot-odds {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 16px;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.slot-odds li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.slot-result {
+  margin-top: 20px;
+  padding: 18px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 201, 60, 0.45);
+  background: rgba(255, 201, 60, 0.09);
+}
+
+.slot-result h2 {
+  font-size: 1.2rem;
+  color: var(--gold);
+  margin-bottom: 8px;
+}
+
+.slot-code-line {
+  font-size: 0.95rem;
+  margin-bottom: 4px;
+}
+
+.slot-code {
+  color: #fff8ea;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: 0.04em;
+}
+
+.slot-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.slot-qr-box {
+  display: inline-flex;
+  padding: 10px;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 0 0 2px rgba(255, 201, 60, 0.55);
+}
+
+.slot-qr-box img,
+.slot-qr-box canvas {
+  display: block;
+}
+
+.slot-qr-caption {
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin: 0;
+}
+
+.slot-daily-note {
+  font-size: 0.82rem;
+  color: var(--muted);
+  margin-bottom: 14px;
+}
+
+.slot-wa-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+.slot-wa-btn.is-claimed {
+  background: #6b7280;
+  color: #f3f4f6;
+  box-shadow: none;
+  cursor: default;
+  opacity: 0.9;
+}
+
+.slot-wa-btn.is-claimed:hover {
+  box-shadow: none;
+}
+
+.slot-error {
+  margin-top: 16px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(217, 45, 32, 0.5);
+  background: rgba(217, 45, 32, 0.12);
+  color: #ffd7d2;
+  font-size: 0.9rem;
+}
+
+.slot-confetti {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 120;
+  overflow: hidden;
+}
+
+.confetti-piece {
+  position: absolute;
+  top: -16px;
+  width: 10px;
+  height: 14px;
+  border-radius: 2px;
+  animation: confettiFall linear forwards;
+}
+
+@keyframes confettiFall {
+  to {
+    transform: translateY(105vh) rotate(540deg);
+    opacity: 0;
+  }
+}

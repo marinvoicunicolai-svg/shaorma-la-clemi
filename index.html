@@ -10,7 +10,6 @@
   <link rel="preload" as="image" href="assets/hero-shaorma-800.jpg" imagesrcset="assets/hero-shaorma-800.jpg 800w, assets/hero-shaorma.jpg 1400w" imagesizes="(min-width: 900px) 540px, 90vw" fetchpriority="high">
   <link rel="stylesheet" href="styles.css">
   <script src="site-config.js" defer></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -124,59 +123,6 @@
 
         <p class="menu-footnote" data-en="Do you have a food allergy? Call us before ordering and we will guide you. Full allergen list is available in the footer.">Ai o alergenie alimentară? Sună-ne înainte de comandă și te ghidăm. Lista completă de alergeni este disponibilă în subsol.</p>
       </div>
-    </section>
-
-    <section class="section slot-section" id="pacanele">
-      <div class="wrap">
-        <div class="section-head">
-          <p class="eyebrow"><span data-en="Mini-game">Mini-joc</span></p>
-          <h2><span data-en="Clemi's Slots — Win at Shaorma!">Păcănelele lui Clemi — Câștigă la Shaorma!</span></h2>
-          <p data-en="Spin once a day. Every spin wins a prize you can claim right away on WhatsApp.">Învârte o dată pe zi. Fiecare rotire îți aduce un premiu pe care îl revendici direct pe WhatsApp.</p>
-        </div>
-
-        <div class="slot-machine" id="slot-machine">
-          <div class="slot-marquee" aria-hidden="true">
-            <span>🌯</span><span>🧄</span><span>🍟</span><span>🥤</span><span>🔥</span>
-          </div>
-
-          <div class="slot-reels" aria-label="Role păcănele">
-            <div class="slot-reel" id="slot-reel-1">🌯</div>
-            <div class="slot-reel" id="slot-reel-2">🧄</div>
-            <div class="slot-reel" id="slot-reel-3">🍟</div>
-          </div>
-
-          <button class="btn btn-gold slot-spin-btn" type="button" id="slot-spin-btn">
-            <span data-en="SPIN THE REELS">ÎNVÂRTE ROLELE</span>
-          </button>
-
-          <ul class="slot-odds" aria-label="Premii">
-            <li><span>3× 🧄</span> <strong data-en="60% Free sauce">60% Sos GRATIS</strong></li>
-            <li><span>3× 🍟</span> <strong data-en="30% 5% OFF">30% 5% REDUCERE</strong></li>
-            <li><span>3× 🌯</span> <strong data-en="10% JACKPOT 10% + Sauce">10% JACKPOT 10% + Sos</strong></li>
-          </ul>
-
-          <div class="slot-result" id="slot-result" hidden>
-            <h3 id="slot-prize-title"></h3>
-            <p class="slot-code-line">
-              <span data-en="Unique code:">Cod unic:</span>
-              <strong class="slot-code" id="slot-code"></strong>
-            </p>
-            <div class="slot-qr" id="slot-qr" hidden>
-              <div class="slot-qr-box" id="slot-qr-box"></div>
-              <p class="slot-qr-caption">
-                <span data-en="Show this QR at the counter for validation">Arată acest QR la casă pentru validare</span>
-              </p>
-            </div>
-            <p class="slot-daily-note" id="slot-daily-note"></p>
-            <a class="btn btn-red slot-wa-btn" id="slot-wa-btn" href="#" target="_blank" rel="noopener">
-              <span data-en="Claim on WhatsApp">Revendică pe WhatsApp</span>
-            </a>
-          </div>
-
-          <p class="slot-error" id="slot-error" role="alert" hidden></p>
-        </div>
-      </div>
-      <div class="slot-confetti" id="slot-confetti" aria-hidden="true"></div>
     </section>
 
     <section class="section delivery-section" id="livrare">
@@ -413,6 +359,8 @@
       <p data-en="Made with care in Craiova.">Făcut cu drag în Craiova.</p>
     </div>
   </footer>
+
+  <a class="surprise-fab" href="/surpriza/" data-ro="🎁 Surpriza Zilei" data-en="🎁 Daily Surprise">🎁 Surpriza Zilei</a>
 
   <div class="sticky-bar" role="region" aria-label="Acțiuni rapide">
     <a class="sticky-btn sticky-call" data-href="tel" href="tel:+40771556857">

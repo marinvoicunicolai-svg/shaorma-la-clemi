@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Surpriza Zilei – Shaorma La Clemi</title>
+  <meta name="description" content="Surpriza Zilei Shaorma La Clemi: învârte rolele și câștigă un premiu gratuit. Promoție 100% gratuită, fără bani reali.">
+  <meta name="theme-color" content="#0b0908">
+  <link rel="icon" href="../assets/logo.jpeg" type="image/jpeg">
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="surpriza.css">
+  <script src="../site-config.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+  <script src="surpriza.js" defer></script>
+</head>
+<body data-title-ro="Surpriza Zilei – Shaorma La Clemi" data-title-en="Daily Surprise – Shaorma La Clemi" data-description-ro="Surpriza Zilei Shaorma La Clemi: învârte rolele și câștigă un premiu gratuit. Promoție 100% gratuită, fără bani reali." data-description-en="Shaorma La Clemi Daily Surprise: spin the reels and win a free prize. 100% free promotion, no real money.">
+  <a class="skip-link" href="#surpriza"><span data-en="Skip to game">Sari la joc</span></a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="/" aria-label="Shaorma La Clemi">
+        <img class="brand-mark brand-logo" src="../assets/logo.jpeg" alt="" aria-hidden="true" width="283" height="250">
+        <span class="brand-text"><strong>Shaorma</strong> <em>La Clemi</em></span>
+      </a>
+
+      <div class="header-right">
+        <div class="lang-switch" role="group" aria-label="Limbă / Language">
+          <button type="button" class="lang-btn is-active" data-lang="ro" aria-pressed="true">RO</button>
+          <span class="lang-divider" aria-hidden="true">|</span>
+          <button type="button" class="lang-btn" data-lang="en" aria-pressed="false">EN</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="surpriza">
+    <section class="section slot-section" id="pacanele">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow"><span data-en="Mini-game">Mini-joc</span></p>
+          <h1><span data-en="Clemi's Slots — Win at Shaorma!">Păcănelele lui Clemi — Câștigă la Shaorma!</span></h1>
+          <p class="section-sub" data-en="Spin once a day. Every spin wins a prize you can claim right away on WhatsApp.">Învârte o dată pe zi. Fiecare rotire îți aduce un premiu pe care îl revendici direct pe WhatsApp.</p>
+        </div>
+
+        <div class="slot-machine" id="slot-machine">
+          <div class="slot-marquee" aria-hidden="true">
+            <span>🌯</span><span>🧄</span><span>🍟</span><span>🥤</span><span>🔥</span>
+          </div>
+
+          <div class="slot-reels" aria-label="Role păcănele">
+            <div class="slot-reel" id="slot-reel-1">🌯</div>
+            <div class="slot-reel" id="slot-reel-2">🧄</div>
+            <div class="slot-reel" id="slot-reel-3">🍟</div>
+          </div>
+
+          <button class="btn btn-gold slot-spin-btn" type="button" id="slot-spin-btn">
+            <span data-en="SPIN THE REELS">ÎNVÂRTE ROLELE</span>
+          </button>
+
+          <ul class="slot-odds" aria-label="Premii">
+            <li><span>3× 🧄</span> <strong data-en="60% Free sauce">60% Sos GRATIS</strong></li>
+            <li><span>3× 🍟</span> <strong data-en="30% 5% OFF">30% 5% REDUCERE</strong></li>
+            <li><span>3× 🌯</span> <strong data-en="10% JACKPOT 10% + Sauce">10% JACKPOT 10% + Sos</strong></li>
+          </ul>
+
+          <div class="slot-result" id="slot-result" hidden>
+            <h2 id="slot-prize-title"></h2>
+            <p class="slot-code-line">
+              <span data-en="Unique code:">Cod unic:</span>
+              <strong class="slot-code" id="slot-code"></strong>
+            </p>
+            <div class="slot-qr" id="slot-qr" hidden>
+              <div class="slot-qr-box" id="slot-qr-box"></div>
+              <p class="slot-qr-caption">
+                <span data-en="Show this QR at the counter for validation">Arată acest QR la casă pentru validare</span>
+              </p>
+            </div>
+            <p class="slot-daily-note" id="slot-daily-note"></p>
+            <a class="btn btn-red slot-wa-btn" id="slot-wa-btn" href="#" target="_blank" rel="noopener">
+              <span data-en="Claim on WhatsApp">Revendică pe WhatsApp</span>
+            </a>
+          </div>
+
+          <p class="slot-error" id="slot-error" role="alert" hidden></p>
+        </div>
+
+        <div class="surprise-back-row">
+          <a class="btn btn-outline surprise-back" href="/" data-ro="← Înapoi la meniu" data-en="← Back to menu">← Înapoi la meniu</a>
+        </div>
+      </div>
+      <div class="slot-confetti" id="slot-confetti" aria-hidden="true"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer surprise-footer">
+    <div class="wrap">
+      <p class="surprise-disclaimer"
+         data-ro="Promoție 100% gratuită. Fără bani reali, fără plată și fără cumpărături obligatorii. Premiile sunt exclusiv produse sau reduceri la Shaorma La Clemi."
+         data-en="100% free promotion. No real money, no payment and no purchase required. Prizes are exclusively Shaorma La Clemi products or discounts.">
+        Promoție 100% gratuită. Fără bani reali, fără plată și fără cumpărături obligatorii. Premiile sunt exclusiv produse sau reduceri la Shaorma La Clemi.
+      </p>
+      <p class="surprise-footer-bottom">© <span data-year>2026</span> Shaorma La Clemi. <span data-en="All rights reserved.">Toate drepturile rezervate.</span></p>
+    </div>
+  </footer>
+</body>
+</html>
