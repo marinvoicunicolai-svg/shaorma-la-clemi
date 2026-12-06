@@ -3,6 +3,7 @@
 
   var cfg = window.SITE_CONFIG || {};
   var STORAGE_KEY = "clemi-lang";
+  var SLOT_STORAGE_KEY = "clemi_slot_daily_v2";
   var currentLang = "ro";
 
   // Meniu implicit folosit daca products.json nu poate fi incarcat (ex. deschidere directa din fisier).
@@ -255,40 +256,15 @@
     var dailyNoteEl = document.getElementById("slot-daily-note");
     var waBtn = document.getElementById("slot-wa-btn");
     var confettiEl = document.getElementById("slot-confetti");
+    var errorEl = document.getElementById("slot-error");
 
     if (!spinBtn || !reels[0] || !reels[1] || !reels[2] || !resultEl || !waBtn) {
       return;
     }
 
-    var STORAGE_KEY = "clemi_slot_daily_v1";
     var SYMBOLS = ["🌯", "🧄", "🍟", "🥤", "🔥"];
-    var PRIZES = [
-      {
-        id: "sauce",
-        symbol: "🧄",
-        weight: 0.6,
-        codeTag: "SOS",
-        ro: "Ai câștigat: Sos la alegere GRATIS!",
-        en: "You won: FREE sauce of your choice!"
-      },
-      {
-        id: "disc5",
-        symbol: "🍟",
-        weight: 0.3,
-        codeTag: "5%",
-        ro: "Ai câștigat: 5% REDUCERE la comandă!",
-        en: "You won: 5% OFF your order!"
-      },
-      {
-        id: "jackpot",
-        symbol: "🌯",
-        weight: 0.1,
-        codeTag: "10%",
-        ro: "JACKPOT! 10% REDUCERE + Sos Gratis!",
-        en: "JACKPOT! 10% OFF + Free Sauce!",
-        confetti: true
-      }
-    ];
+    var MIN_SPIN_MS = 2050;
+    var currentSpinData = null;
 
     function pad2(n) {
       return n < 10 ? "0" + n : String(n);
@@ -299,22 +275,12 @@
       return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
     }
 
-    function generateCode(tag) {
-      var d = new Date();
-      var timePart = pad2(d.getHours()) + pad2(d.getMinutes());
-      return "CLEMI-" + tag + "-" + timePart;
-    }
-
-    function pickWeightedPrize() {
-      var r = Math.random();
-      var acc = 0;
-      for (var i = 0; i < PRIZES.length; i += 1) {
-        acc += PRIZES[i].weight;
-        if (r < acc) {
-          return PRIZES[i];
-        }
+    function persistSpin(data) {
+      try {
+        localStorage.setItem(SLOT_STORAGE_KEY, JSON.stringify(data));
+      } catch (e) {
+        // Ignore storage errors
       }
-      return PRIZES[0];
     }
 
     function launchConfetti() {
@@ -338,7 +304,7 @@
     }
 
     function buildWhatsAppUrl(data) {
-      var rawPhone = (window.SITE_CONFIG && window.SITE_CONFIG.phone) || "+40700000000";
+      var rawPhone = (window.SITE_CONFIG && window.SITE_CONFIG.phone) || "+40771556857";
       var waPhone = rawPhone.replace(/\D/g, "");
       var msg = currentLang === "en"
         ? "Hi! I played Clemi's Slots and won: " + data.prizeEn + " Code: " + data.code
@@ -346,7 +312,70 @@
       return "https://wa.me/" + waPhone + "?text=" + encodeURIComponent(msg);
     }
 
+    function setClaimedState(claimed) {
+      var label = waBtn.querySelector("span");
+      if (claimed) {
+        waBtn.classList.add("is-claimed");
+        waBtn.setAttribute("aria-disabled", "true");
+        waBtn.setAttribute("data-claimed", "true");
+        if (waBtn.hasAttribute("href")) {
+          waBtn.setAttribute("data-href", waBtn.getAttribute("href"));
+          waBtn.removeAttribute("href");
+        }
+        if (label) {
+          label.setAttribute("data-ro", "Revendicare trimisă pe WhatsApp ✓");
+          label.setAttribute("data-en", "Claim sent on WhatsApp ✓");
+          label.textContent = currentLang === "en" ? "Claim sent on WhatsApp ✓" : "Revendicare trimisă pe WhatsApp ✓";
+        }
+      } else {
+        waBtn.classList.remove("is-claimed");
+        waBtn.removeAttribute("aria-disabled");
+        waBtn.removeAttribute("data-claimed");
+        if (!waBtn.hasAttribute("href") && waBtn.getAttribute("data-href")) {
+          waBtn.setAttribute("href", waBtn.getAttribute("data-href"));
+        }
+        waBtn.removeAttribute("data-href");
+        if (label) {
+          label.setAttribute("data-ro", "Revendică pe WhatsApp");
+          label.setAttribute("data-en", "Claim on WhatsApp");
+          label.textContent = currentLang === "en" ? "Claim on WhatsApp" : "Revendică pe WhatsApp";
+        }
+      }
+    }
+
+    var QR_VALIDATION_BASE = "https://shaorma-la-clemi-ro-7aae1.web.app/admin/#codes?code=";
+
+    function renderValidationQr(code) {
+      var qrEl = document.getElementById("slot-qr");
+      var boxEl = document.getElementById("slot-qr-box");
+      if (!qrEl || !boxEl) {
+        return;
+      }
+
+      boxEl.innerHTML = "";
+
+      if (!window.QRCode || !code) {
+        qrEl.hidden = true;
+        return;
+      }
+
+      try {
+        new window.QRCode(boxEl, {
+          text: QR_VALIDATION_BASE + encodeURIComponent(code),
+          width: 168,
+          height: 168,
+          colorDark: "#111111",
+          colorLight: "#ffffff",
+          correctLevel: window.QRCode.CorrectLevel.M
+        });
+        qrEl.hidden = false;
+      } catch (e) {
+        qrEl.hidden = true;
+      }
+    }
+
     function showResult(data) {
+      currentSpinData = data;
       reels.forEach(function (reel) {
         reel.textContent = data.symbol;
         reel.classList.remove("is-spinning");
@@ -354,18 +383,20 @@
       });
       prizeTitleEl.textContent = currentLang === "en" ? data.prizeEn : data.prizeRo;
       codeEl.textContent = data.code;
+      renderValidationQr(data.code);
       if (dailyNoteEl) {
         dailyNoteEl.textContent = currentLang === "en"
           ? "You already played today. Come back tomorrow for a new spin!"
           : "Ai jucat deja azi. Revino mâine pentru o nouă rotire!";
       }
       waBtn.href = buildWhatsAppUrl(data);
+      setClaimedState(Boolean(data.whatsappClickedAt));
       resultEl.hidden = false;
       spinBtn.disabled = true;
     }
 
     try {
-      var savedRaw = localStorage.getItem(STORAGE_KEY);
+      var savedRaw = localStorage.getItem(SLOT_STORAGE_KEY);
       if (savedRaw) {
         var saved = JSON.parse(savedRaw);
         if (saved && saved.dayKey === getTodayKey() && saved.code) {
@@ -376,53 +407,141 @@
       // Ignore storage errors
     }
 
+    function stopReels(intervals, symbol) {
+      reels.forEach(function (reel, idx) {
+        window.clearInterval(intervals[idx]);
+        reel.textContent = symbol;
+        reel.classList.remove("is-spinning");
+        reel.classList.add("is-locked");
+      });
+    }
+
+    waBtn.addEventListener("click", function (event) {
+      if (!currentSpinData || !currentSpinData.code || currentSpinData.whatsappClickedAt) {
+        event.preventDefault();
+        return;
+      }
+
+      event.preventDefault();
+
+      var code = currentSpinData.code;
+      var waUrl = buildWhatsAppUrl(currentSpinData);
+      var claimUrl = "/api/codes/" + encodeURIComponent(code) + "/claim-click";
+
+      currentSpinData.whatsappClickedAt = new Date().toISOString();
+      persistSpin(currentSpinData);
+      setClaimedState(true);
+
+      var beaconQueued = false;
+      if (navigator.sendBeacon) {
+        try {
+          beaconQueued = navigator.sendBeacon(
+            claimUrl,
+            new Blob(["{}"], { type: "application/json" })
+          );
+        } catch (e) {
+          beaconQueued = false;
+        }
+      }
+
+      if (!beaconQueued) {
+        fetch(claimUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: "{}",
+          keepalive: true
+        })
+          .then(function (res) {
+            return res.json().then(function (data) {
+              if (!res.ok) {
+                throw new Error((data && data.error) || "Eroare");
+              }
+              return data;
+            });
+          })
+          .then(function (data) {
+            if (data && data.whatsappClickedAt && currentSpinData && currentSpinData.code === code) {
+              currentSpinData.whatsappClickedAt = data.whatsappClickedAt;
+              persistSpin(currentSpinData);
+            }
+          })
+          .catch(function () {
+            // Pastram starea locala optimista daca serverul nu raspunde.
+          });
+      }
+
+      window.open(waUrl, "_blank", "noopener,noreferrer");
+    });
+
     spinBtn.addEventListener("click", function () {
       if (spinBtn.disabled) {
         return;
       }
       spinBtn.disabled = true;
       resultEl.hidden = true;
+      if (errorEl) {
+        errorEl.hidden = true;
+        errorEl.textContent = "";
+      }
 
-      var prize = pickWeightedPrize();
-      var stopDelays = [1000, 1500, 2000];
       var intervals = [];
-
       reels.forEach(function (reel, idx) {
         reel.classList.remove("is-locked");
         reel.classList.add("is-spinning");
         intervals[idx] = window.setInterval(function () {
           reel.textContent = SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)];
         }, 80);
-
-        window.setTimeout(function () {
-          window.clearInterval(intervals[idx]);
-          reel.textContent = prize.symbol;
-          reel.classList.remove("is-spinning");
-          reel.classList.add("is-locked");
-        }, stopDelays[idx]);
       });
 
-      var spinData = {
-        dayKey: getTodayKey(),
-        prizeId: prize.id,
-        symbol: prize.symbol,
-        prizeRo: prize.ro,
-        prizeEn: prize.en,
-        code: generateCode(prize.codeTag)
-      };
+      var startedAt = Date.now();
 
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(spinData));
-      } catch (e) {
-        // Ignore storage errors
-      }
+      fetch("/api/spin", { method: "POST", headers: { "Content-Type": "application/json" } })
+        .then(function (res) {
+          return res.text().then(function (text) {
+            var data = null;
+            try {
+              data = text ? JSON.parse(text) : null;
+            } catch (e) {
+              data = null;
+            }
+            if (!res.ok || !data) {
+              throw new Error((data && data.error) || "Serverul de jocuri nu este disponibil.");
+            }
+            return data;
+          });
+        })
+        .then(function (data) {
+          var remaining = Math.max(0, MIN_SPIN_MS - (Date.now() - startedAt));
+          window.setTimeout(function () {
+            stopReels(intervals, data.symbol || "🌯");
 
-      window.setTimeout(function () {
-        showResult(spinData);
-        if (prize.confetti) {
-          launchConfetti();
-        }
-      }, 2050);
+            var spinData = {
+              dayKey: getTodayKey(),
+              prizeId: data.prizeId,
+              symbol: data.symbol,
+              prizeRo: data.prizeRo,
+              prizeEn: data.prizeEn,
+              code: data.code,
+              createdAt: data.createdAt,
+              device: data.device,
+              whatsappClickedAt: null
+            };
+
+            persistSpin(spinData);
+            showResult(spinData);
+            if (data.prizeId === "jackpot") {
+              launchConfetti();
+            }
+          }, remaining);
+        })
+        .catch(function (err) {
+          stopReels(intervals, "🌯");
+          spinBtn.disabled = false;
+          if (errorEl) {
+            errorEl.textContent = err.message || "A apărut o eroare. Încearcă din nou.";
+            errorEl.hidden = false;
+          }
+        });
     });
   }
 
@@ -497,23 +616,48 @@
     if (!container) {
       return;
     }
-    fetch("products.json?v=" + Date.now())
-      .then(function (res) {
-        if (!res.ok) {
-          throw new Error("HTTP " + res.status);
-        }
-        return res.json();
-      })
-      .then(function (data) {
-        if (!data || !Array.isArray(data.categories) || !Array.isArray(data.products) || !data.products.length) {
-          renderMenu(FALLBACK_MENU);
-          return;
-        }
-        renderMenu(data);
+
+    var renderedKey = "";
+
+    function fetchMenu(url) {
+      return fetch(url)
+        .then(function (res) {
+          if (!res.ok) {
+            throw new Error("HTTP " + res.status);
+          }
+          return res.json();
+        })
+        .then(function (data) {
+          if (!data || !Array.isArray(data.categories) || !Array.isArray(data.products) || !data.products.length) {
+            throw new Error("Meniu invalid");
+          }
+          return data;
+        });
+    }
+
+    function renderOnce(data) {
+      var key = JSON.stringify(data);
+      if (key === renderedKey) {
+        return;
+      }
+      renderedKey = key;
+      renderMenu(data);
+    }
+
+    fetchMenu("products.json?v=" + Date.now())
+      .then(renderOnce)
+      .catch(function () {
+        return fetchMenu("/api/products?v=" + Date.now()).then(renderOnce);
       })
       .catch(function (err) {
-        console.warn("Nu am putut încărca products.json, folosesc meniul implicit:", err);
+        console.warn("Nu am putut încărca meniul, folosesc meniul implicit:", err);
         renderMenu(FALLBACK_MENU);
+      });
+
+    fetchMenu("/api/products?v=" + Date.now())
+      .then(renderOnce)
+      .catch(function () {
+        // Meniul static a fost deja afisat.
       });
   }
 

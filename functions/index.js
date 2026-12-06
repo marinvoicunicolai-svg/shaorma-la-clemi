@@ -1,0 +1,660 @@
+const crypto = require("crypto");
+const path = require("path");
+const express = require("express");
+const multer = require("multer");
+const admin = require("firebase-admin");
+const { onRequest } = require("firebase-functions/v2/https");
+
+admin.initializeApp();
+
+const db = admin.firestore();
+const app = express();
+app.disable("x-powered-by");
+app.set("trust proxy", true);
+app.use(express.json({ limit: "1mb" }));
+
+const SEED_MENU = require("./products.json");
+
+const CODES_COLLECTION = "prize_codes";
+const LIMITS_COLLECTION = "spin_limits";
+const MENU_DOC = db.collection("settings").doc("menu");
+
+const SPIN_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+// ---------------------------------------------------------------------------
+// Limita de rotiri / IP.
+// Pentru probe este 100 rotiri / 24h.
+// DUPA TESTE: schimba valoarea in 1 (aici) SAU, mai simplu, pune
+// SPIN_LIMIT_PER_24H=1 in functions/.env si ruleaza din nou deploy-ul.
+// ---------------------------------------------------------------------------
+const SPIN_LIMIT_PER_24H = Number(process.env.SPIN_LIMIT_PER_24H) || 100;
+
+const ADMIN_USER = process.env.ADMIN_USER || "admin";
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "clemi2026";
+const SESSION_SECRET =
+  process.env.ADMIN_SESSION_SECRET || "clemi-dev-session-secret-change-me";
+const SESSION_COOKIE = "__session";
+const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+const PRIZES = [
+  {
+    id: "sauce",
+    symbol: "🧄",
+    weight: 0.6,
+    codeTag: "SOS",
+    ro: "Ai câștigat: Sos la alegere GRATIS!",
+    en: "You won: FREE sauce of your choice!"
+  },
+  {
+    id: "disc5",
+    symbol: "🍟",
+    weight: 0.3,
+    codeTag: "5OFF",
+    ro: "Ai câștigat: 5% REDUCERE la comandă!",
+    en: "You won: 5% OFF your order!"
+  },
+  {
+    id: "jackpot",
+    symbol: "🌯",
+    weight: 0.1,
+    codeTag: "10OFF",
+    ro: "JACKPOT! 10% REDUCERE + Sos Gratis!",
+    en: "JACKPOT! 10% OFF + Free Sauce!"
+  }
+];
+
+const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+function pickWeightedPrize() {
+  const r = Math.random();
+  let acc = 0;
+  for (let i = 0; i < PRIZES.length; i += 1) {
+    acc += PRIZES[i].weight;
+    if (r < acc) {
+      return PRIZES[i];
+    }
+  }
+  return PRIZES[0];
+}
+
+function getClientIp(req) {
+  const forwarded = req.headers["x-forwarded-for"];
+  if (forwarded) {
+    return String(forwarded).split(",")[0].trim();
+  }
+  return req.ip || (req.socket && req.socket.remoteAddress) || "";
+}
+
+function detectBrowser(ua) {
+  if (/Edg\/|EdgA\/|EdgiOS\//i.test(ua)) return "Edge";
+  if (/OPR\/|Opera Mini|Opera Mobi/i.test(ua)) return "Opera";
+  if (/SamsungBrowser/i.test(ua)) return "Samsung Internet";
+  if (/Firefox\/|FxiOS/i.test(ua)) return "Firefox";
+  if (/CriOS/i.test(ua)) return "Chrome";
+  if (/Chrome\//i.test(ua)) return "Chrome";
+  if (/Safari\//i.test(ua)) return "Safari";
+  return "Browser necunoscut";
+}
+
+function detectOs(ua) {
+  if (/Windows Phone/i.test(ua)) return "Windows Phone";
+  if (/iPhone|iPad|iPod/i.test(ua)) return "iOS";
+  if (/Android/i.test(ua)) return "Android";
+  if (/Windows/i.test(ua)) return "Windows";
+  if (/Mac OS X|Macintosh/i.test(ua)) return "macOS";
+  if (/CrOS/i.test(ua)) return "ChromeOS";
+  if (/Linux/i.test(ua)) return "Linux";
+  return "SO necunoscut";
+}
+
+function detectAndroidVendor(ua) {
+  if (/Samsung|SAMSUNG|SM-[A-Z0-9]/i.test(ua)) return "Samsung";
+  if (/Pixel/i.test(ua)) return "Google Pixel";
+  if (/Xiaomi|Redmi|POCO/i.test(ua)) return "Xiaomi";
+  if (/Huawei|HONOR/i.test(ua)) return "Huawei";
+  if (/OnePlus/i.test(ua)) return "OnePlus";
+  if (/OPPO|CPH\d/i.test(ua)) return "OPPO";
+  if (/vivo/i.test(ua)) return "Vivo";
+  if (/Moto|motorola/i.test(ua)) return "Motorola";
+  return "";
+}
+
+function describeDevice(userAgent) {
+  const ua = String(userAgent || "").trim();
+  if (!ua) {
+    return "Necunoscut";
+  }
+
+  const os = detectOs(ua);
+  const browser = detectBrowser(ua);
+  const isTablet = /iPad|Tablet/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua));
+  const isMobile = !isTablet && /Mobile|iPhone|iPod|Android|Windows Phone/i.test(ua);
+
+  if (isTablet) {
+    if (os === "iOS") {
+      return "Tabletă: iPad (iOS) - " + browser;
+    }
+    return "Tabletă: Android - " + browser;
+  }
+
+  if (isMobile) {
+    if (os === "iOS") {
+      return "Mobil: iPhone (iOS) - " + browser;
+    }
+    if (os === "Android") {
+      const vendor = detectAndroidVendor(ua);
+      return "Mobil: Android" + (vendor ? " (" + vendor + ")" : "") + " - " + browser;
+    }
+    return "Mobil: " + os + " - " + browser;
+  }
+
+  return "PC: " + os + " - " + browser;
+}
+
+function hashIp(ip) {
+  return crypto.createHash("sha256").update(String(ip || "unknown")).digest("hex");
+}
+
+async function enforceSpinLimit(ip) {
+  const ref = db.collection(LIMITS_COLLECTION).doc(hashIp(ip));
+
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const now = Date.now();
+    const data = snap.exists ? snap.data() : null;
+
+    let windowStartMs = data && data.windowStartMs ? Number(data.windowStartMs) : now;
+    let count = data && typeof data.count === "number" ? data.count : 0;
+
+    if (now - windowStartMs >= SPIN_WINDOW_MS) {
+      windowStartMs = now;
+      count = 0;
+    }
+
+    if (count >= SPIN_LIMIT_PER_24H) {
+      return {
+        allowed: false,
+        resetAt: windowStartMs + SPIN_WINDOW_MS,
+        remaining: 0
+      };
+    }
+
+    count += 1;
+    tx.set(
+      ref,
+      {
+        ipHash: hashIp(ip),
+        windowStartMs,
+        count,
+        updatedAt: new Date().toISOString()
+      },
+      { merge: true }
+    );
+
+    return {
+      allowed: true,
+      resetAt: windowStartMs + SPIN_WINDOW_MS,
+      remaining: SPIN_LIMIT_PER_24H - count
+    };
+  });
+}
+
+async function createPrizeCode(prize, ip, device, createdAt) {
+  const baseData = {
+    prizeId: prize.id,
+    symbol: prize.symbol,
+    prizeRo: prize.ro,
+    prizeEn: prize.en,
+    createdAt,
+    clientIp: ip,
+    device,
+    used: false,
+    usedAt: null,
+    usedBy: null,
+    whatsappClickedAt: null
+  };
+
+  for (let attempt = 0; attempt < 12; attempt += 1) {
+    const bytes = crypto.randomBytes(8);
+    let suffix = "";
+    for (let i = 0; i < 8; i += 1) {
+      suffix += CODE_ALPHABET[bytes[i] % CODE_ALPHABET.length];
+    }
+    const code = "CLEMI-" + prize.codeTag + "-" + suffix;
+    const ref = db.collection(CODES_COLLECTION).doc(code);
+
+    try {
+      await ref.create(Object.assign({ code }, baseData));
+      return code;
+    } catch (err) {
+      if (err && err.code === 6) {
+        continue;
+      }
+      throw err;
+    }
+  }
+
+  const fallback = "CLEMI-" + prize.codeTag + "-" + Date.now().toString(36).toUpperCase();
+  await db.collection(CODES_COLLECTION).doc(fallback).create(Object.assign({ code: fallback }, baseData));
+  return fallback;
+}
+
+// ---------------------------------------------------------------------------
+// Autentificare admin (cookie semnat, fara stare pe server).
+// ---------------------------------------------------------------------------
+
+function signSession(payload) {
+  return crypto.createHmac("sha256", SESSION_SECRET).update(payload).digest("base64url");
+}
+
+function createSessionToken() {
+  const payload = Buffer.from(
+    JSON.stringify({ u: ADMIN_USER, exp: Date.now() + SESSION_TTL_MS })
+  ).toString("base64url");
+  return payload + "." + signSession(payload);
+}
+
+function verifySessionToken(token) {
+  if (!token) return false;
+  const parts = String(token).split(".");
+  if (parts.length !== 2) return false;
+
+  const expected = Buffer.from(signSession(parts[0]));
+  const received = Buffer.from(parts[1]);
+  if (expected.length !== received.length || !crypto.timingSafeEqual(expected, received)) {
+    return false;
+  }
+
+  try {
+    const payload = JSON.parse(Buffer.from(parts[0], "base64url").toString("utf8"));
+    return payload.u === ADMIN_USER && typeof payload.exp === "number" && payload.exp > Date.now();
+  } catch (err) {
+    return false;
+  }
+}
+
+function parseCookies(req) {
+  const header = req.headers.cookie || "";
+  const cookies = {};
+  header.split(";").forEach(function (part) {
+    const idx = part.indexOf("=");
+    if (idx === -1) return;
+    const key = part.slice(0, idx).trim();
+    const value = part.slice(idx + 1).trim();
+    if (key) {
+      try {
+        cookies[key] = decodeURIComponent(value);
+      } catch (err) {
+        cookies[key] = value;
+      }
+    }
+  });
+  return cookies;
+}
+
+function getSessionToken(req) {
+  return parseCookies(req)[SESSION_COOKIE] || null;
+}
+
+function requireAuth(req, res, next) {
+  if (verifySessionToken(getSessionToken(req))) {
+    return next();
+  }
+  return res.status(401).json({ error: "Neautentificat" });
+}
+
+const loginAttempts = new Map();
+
+function checkLoginRateLimit(ip) {
+  const now = Date.now();
+  const attempts = (loginAttempts.get(ip) || []).filter(function (t) {
+    return now - t < 15 * 60 * 1000;
+  });
+  if (attempts.length >= 5) {
+    loginAttempts.set(ip, attempts);
+    return false;
+  }
+  attempts.push(now);
+  loginAttempts.set(ip, attempts);
+  return true;
+}
+
+function sessionCookie(req, token, maxAgeSeconds) {
+  const secure = req.secure || req.headers["x-forwarded-proto"] === "https";
+  return (
+    SESSION_COOKIE +
+    "=" +
+    encodeURIComponent(token) +
+    "; HttpOnly; Path=/; SameSite=Lax; Max-Age=" +
+    maxAgeSeconds +
+    (secure ? "; Secure" : "")
+  );
+}
+
+app.get("/api/auth/status", function (req, res) {
+  res.json({ authenticated: verifySessionToken(getSessionToken(req)) });
+});
+
+app.post("/api/login", function (req, res) {
+  const ip = getClientIp(req);
+  if (!checkLoginRateLimit(ip)) {
+    return res.status(429).json({
+      error: "Prea multe încercări de login. Încearcă din nou în câteva minute."
+    });
+  }
+
+  const body = req.body || {};
+  if (body.username === ADMIN_USER && body.password === ADMIN_PASSWORD) {
+    const token = createSessionToken();
+    res.setHeader("Set-Cookie", sessionCookie(req, token, Math.floor(SESSION_TTL_MS / 1000)));
+    return res.json({ ok: true });
+  }
+
+  return res.status(401).json({ error: "Utilizator sau parolă incorectă." });
+});
+
+app.post("/api/logout", function (req, res) {
+  res.setHeader("Set-Cookie", sessionCookie(req, "", 0));
+  res.json({ ok: true });
+});
+
+// ---------------------------------------------------------------------------
+// Meniu (produse) - Firestore, cu fallback pe produsele initiale.
+// ---------------------------------------------------------------------------
+
+app.get("/api/products", async function (_req, res) {
+  try {
+    const snap = await MENU_DOC.get();
+    if (snap.exists && snap.data() && snap.data().menu) {
+      return res.json(snap.data().menu);
+    }
+  } catch (err) {
+    console.error("Nu am putut citi meniul din Firestore:", err);
+  }
+  return res.json(SEED_MENU);
+});
+
+app.put("/api/products", requireAuth, async function (req, res) {
+  const data = req.body;
+  if (!data || !Array.isArray(data.categories) || !Array.isArray(data.products)) {
+    return res.status(400).json({ error: "Structură invalidă pentru meniu." });
+  }
+
+  try {
+    await MENU_DOC.set(
+      { menu: data, updatedAt: new Date().toISOString() },
+      { merge: true }
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("Nu am putut salva meniul:", err);
+    res.status(500).json({ error: "Nu am putut salva meniul." });
+  }
+});
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: function (_req, file, cb) {
+    if (/\.(jpg|jpeg|png|webp|svg)$/i.test(file.originalname || "")) {
+      cb(null, true);
+    } else {
+      cb(new Error("Format imagine neacceptat. Folosește JPG, PNG, WEBP sau SVG."));
+    }
+  }
+});
+
+app.post("/api/upload", requireAuth, upload.single("image"), async function (req, res) {
+  if (!req.file) {
+    return res.status(400).json({ error: "Nicio imagine selectată." });
+  }
+
+  try {
+    const ext = path.extname(req.file.originalname || ".jpg").toLowerCase();
+    const base = path
+      .basename(req.file.originalname || "produs", ext)
+      .toLowerCase()
+      .replace(/[^a-z0-9-_]/g, "-")
+      .replace(/-+/g, "-")
+      .slice(0, 40) || "produs";
+    const filename = "menu/" + base + "-" + Date.now() + ext;
+    const bucket = admin.storage().bucket();
+    const token = crypto.randomUUID();
+    const file = bucket.file(filename);
+
+    await file.save(req.file.buffer, {
+      resumable: false,
+      metadata: {
+        contentType: req.file.mimetype || "image/jpeg",
+        metadata: { firebaseStorageDownloadTokens: token }
+      }
+    });
+
+    const url =
+      "https://firebasestorage.googleapis.com/v0/b/" +
+      bucket.name +
+      "/o/" +
+      encodeURIComponent(filename) +
+      "?alt=media&token=" +
+      token;
+
+    res.json({ ok: true, path: url });
+  } catch (err) {
+    console.error("Nu am putut încărca imaginea:", err);
+    res.status(500).json({ error: "Nu am putut încărca imaginea." });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Joc: rotire, coduri, tracking WhatsApp.
+// ---------------------------------------------------------------------------
+
+app.post("/api/spin", async function (req, res) {
+  const ip = getClientIp(req);
+
+  try {
+    const limit = await enforceSpinLimit(ip);
+    if (!limit.allowed) {
+      const minutes = Math.max(1, Math.ceil((limit.resetAt - Date.now()) / 60000));
+      return res.status(429).json({
+        error:
+          "Ai atins limita de " +
+          SPIN_LIMIT_PER_24H +
+          " rotiri în 24h. Revino peste aproximativ " +
+          minutes +
+          " minute."
+      });
+    }
+
+    const prize = pickWeightedPrize();
+    const createdAt = new Date().toISOString();
+    const device = describeDevice(req.headers["user-agent"]);
+    const code = await createPrizeCode(prize, ip, device, createdAt);
+
+    res.json({
+      ok: true,
+      code,
+      prizeId: prize.id,
+      symbol: prize.symbol,
+      prizeRo: prize.ro,
+      prizeEn: prize.en,
+      createdAt,
+      device
+    });
+  } catch (err) {
+    console.error("Eroare la rotire:", err);
+    res.status(500).json({ error: "Nu am putut salva codul câștigat." });
+  }
+});
+
+app.post("/api/codes/:code/claim-click", async function (req, res) {
+  const code = String(req.params.code || "").trim().toUpperCase();
+  if (!code) {
+    return res.status(400).json({ error: "Cod lipsă." });
+  }
+
+  const ref = db.collection(CODES_COLLECTION).doc(code);
+
+  try {
+    const result = await db.runTransaction(async function (tx) {
+      const snap = await tx.get(ref);
+      if (!snap.exists) {
+        return { notFound: true };
+      }
+
+      const data = snap.data() || {};
+      if (data.whatsappClickedAt) {
+        return { clickedAt: data.whatsappClickedAt };
+      }
+
+      const clickedAt = new Date().toISOString();
+      tx.update(ref, { whatsappClickedAt: clickedAt });
+      return { clickedAt };
+    });
+
+    if (result.notFound) {
+      return res.status(404).json({ error: "Codul nu există." });
+    }
+
+    res.json({ ok: true, code, whatsappClickedAt: result.clickedAt });
+  } catch (err) {
+    console.error("Eroare la claim-click:", err);
+    res.status(500).json({ error: "Nu am putut salva ora apăsării." });
+  }
+});
+
+app.get("/api/codes", requireAuth, async function (req, res) {
+  const q = String(req.query.q || "").trim().toLowerCase();
+  const status = String(req.query.status || "all");
+  const parsedLimit = parseInt(req.query.limit, 10);
+  const limit = Math.min(Math.max(Number.isNaN(parsedLimit) ? 500 : parsedLimit, 1), 2000);
+
+  try {
+    const snap = await db
+      .collection(CODES_COLLECTION)
+      .orderBy("createdAt", "desc")
+      .limit(2000)
+      .get();
+
+    let rows = snap.docs.map(function (doc) {
+      return Object.assign({ id: doc.id }, doc.data());
+    });
+
+    if (status === "used") {
+      rows = rows.filter(function (row) {
+        return Boolean(row.used);
+      });
+    } else if (status === "unused") {
+      rows = rows.filter(function (row) {
+        return !row.used;
+      });
+    }
+
+    if (q) {
+      rows = rows.filter(function (row) {
+        return [row.code, row.prizeRo, row.prizeEn, row.usedBy, row.device].some(function (value) {
+          return String(value || "").toLowerCase().indexOf(q) !== -1;
+        });
+      });
+    }
+
+    const totalAgg = await db.collection(CODES_COLLECTION).count().get();
+    const usedAgg = await db
+      .collection(CODES_COLLECTION)
+      .where("used", "==", true)
+      .count()
+      .get();
+    const total = totalAgg.data().count;
+    const used = usedAgg.data().count;
+
+    res.json({
+      codes: rows.slice(0, limit).map(function (row) {
+        return {
+          id: row.id,
+          code: row.code,
+          prizeId: row.prizeId,
+          symbol: row.symbol,
+          prizeRo: row.prizeRo,
+          prizeEn: row.prizeEn,
+          createdAt: row.createdAt,
+          device: row.device || null,
+          whatsappClickedAt: row.whatsappClickedAt || null,
+          used: Boolean(row.used),
+          usedAt: row.usedAt || null,
+          usedBy: row.usedBy || null
+        };
+      }),
+      stats: {
+        total,
+        used,
+        unused: total - used
+      }
+    });
+  } catch (err) {
+    console.error("Eroare la listarea codurilor:", err);
+    res.status(500).json({ error: "Nu am putut citi codurile." });
+  }
+});
+
+app.post("/api/codes/:code/use", requireAuth, async function (req, res) {
+  const code = String(req.params.code || "").trim().toUpperCase();
+  if (!code) {
+    return res.status(400).json({ error: "Cod lipsă." });
+  }
+
+  const usedBy =
+    String((req.body && req.body.usedBy) || "").trim().slice(0, 120) || null;
+  const ref = db.collection(CODES_COLLECTION).doc(code);
+
+  try {
+    const result = await db.runTransaction(async function (tx) {
+      const snap = await tx.get(ref);
+      if (!snap.exists) {
+        return { notFound: true };
+      }
+
+      const data = snap.data() || {};
+      if (data.used) {
+        return { alreadyUsed: true, usedAt: data.usedAt || null };
+      }
+
+      const usedAt = new Date().toISOString();
+      tx.update(ref, { used: true, usedAt, usedBy });
+      return { usedAt, usedBy };
+    });
+
+    if (result.notFound) {
+      return res.status(404).json({ error: "Codul nu există." });
+    }
+    if (result.alreadyUsed) {
+      return res
+        .status(409)
+        .json({ error: "Codul a fost deja marcat ca folosit.", usedAt: result.usedAt });
+    }
+
+    res.json({ ok: true, code, used: true, usedAt: result.usedAt, usedBy: result.usedBy });
+  } catch (err) {
+    console.error("Eroare la marcarea codului:", err);
+    res.status(500).json({ error: "Nu am putut marca codul ca folosit." });
+  }
+});
+
+app.use(function (err, req, res, next) {
+  if (!err) {
+    return next();
+  }
+  console.error("Eroare cerere:", err);
+  const status = err.status && err.status >= 400 && err.status < 600 ? err.status : 400;
+  res.status(status).json({ error: err.message || "Cerere invalidă." });
+});
+
+exports.api = onRequest(
+  {
+    region: "europe-west1",
+    memory: "256MiB",
+    timeoutSeconds: 60,
+    maxInstances: 10,
+    invoker: "public"
+  },
+  app
+);

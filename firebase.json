@@ -5,12 +5,42 @@
       "firebase.json",
       "**/.*",
       "**/node_modules/**",
-      "admin/**",
+      "functions/**",
+      "data/**",
+      "*.db",
+      "*.db-wal",
+      "*.db-shm",
       "server.js",
       "package.json",
       "package-lock.json",
+      "firestore.rules",
+      "firestore.indexes.json",
       "*.xlsx",
       "assets/1*"
+    ],
+    "rewrites": [
+      {
+        "source": "/admin",
+        "destination": "/admin/index.html"
+      },
+      {
+        "source": "/admin/**",
+        "destination": "/admin/index.html"
+      },
+      {
+        "source": "/api/**",
+        "function": {
+          "functionId": "api",
+          "region": "europe-west1"
+        }
+      }
     ]
+  },
+  "functions": {
+    "source": "functions",
+    "runtime": "nodejs22"
+  },
+  "firestore": {
+    "rules": "firestore.rules"
   }
 }

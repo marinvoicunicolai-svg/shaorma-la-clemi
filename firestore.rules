@@ -1,0 +1,10 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Accesul se face exclusiv prin Cloud Functions (Admin SDK),
+    // care ocoleste regulile. Clientii nu au voie sa citeasca/scrie direct.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

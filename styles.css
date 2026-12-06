@@ -1820,6 +1820,33 @@ body.legal-page {
   letter-spacing: 0.04em;
 }
 
+.slot-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.slot-qr-box {
+  display: inline-flex;
+  padding: 10px;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 0 0 2px rgba(255, 201, 60, 0.55);
+}
+
+.slot-qr-box img,
+.slot-qr-box canvas {
+  display: block;
+}
+
+.slot-qr-caption {
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin: 0;
+}
+
 .slot-daily-note {
   font-size: 0.82rem;
   color: var(--muted);
@@ -1829,6 +1856,28 @@ body.legal-page {
 .slot-wa-btn {
   width: 100%;
   justify-content: center;
+}
+
+.slot-wa-btn.is-claimed {
+  background: #6b7280;
+  color: #f3f4f6;
+  box-shadow: none;
+  cursor: default;
+  opacity: 0.9;
+}
+
+.slot-wa-btn.is-claimed:hover {
+  box-shadow: none;
+}
+
+.slot-error {
+  margin-top: 16px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(217, 45, 32, 0.5);
+  background: rgba(217, 45, 32, 0.12);
+  color: #ffd7d2;
+  font-size: 0.9rem;
 }
 
 .slot-confetti {

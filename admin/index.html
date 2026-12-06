@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin – Shaorma La Clemi</title>
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <div id="login-view" class="auth-wrap" hidden>
+    <form id="login-form" class="card auth-card">
+      <h1>Panou Admin</h1>
+      <p class="muted">Shaorma La Clemi · Autentificare locală</p>
+      <label class="field">
+        <span>Utilizator</span>
+        <input type="text" id="login-user" autocomplete="username" required value="admin">
+      </label>
+      <label class="field">
+        <span>Parolă</span>
+        <input type="password" id="login-pass" autocomplete="current-password" required>
+      </label>
+      <p id="login-error" class="error-msg" hidden></p>
+      <button type="submit" class="btn btn-primary btn-full">Intră în panou</button>
+      <a href="../" class="back-link">← Înapoi la site</a>
+    </form>
+  </div>
+
+  <div id="admin-view" hidden>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div>
+          <strong>Shaorma La Clemi</strong>
+          <span class="badge-local">Admin Local</span>
+        </div>
+        <div class="topbar-actions">
+          <a href="../" target="_blank" class="btn btn-ghost btn-sm">Vezi site</a>
+          <button type="button" id="logout-btn" class="btn btn-ghost btn-sm">Ieșire</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <nav class="admin-tabs" aria-label="Secțiuni admin">
+        <button type="button" class="admin-tab is-active" data-tab="menu">Meniu</button>
+        <button type="button" class="admin-tab" data-tab="codes">Coduri câștigate</button>
+      </nav>
+
+      <div id="toast" class="toast" hidden></div>
+
+      <section id="menu-panel">
+        <div class="toolbar">
+          <h2>Gestionare Meniu</h2>
+          <button type="button" id="add-product-btn" class="btn btn-primary">+ Adaugă produs</button>
+        </div>
+        <div id="categories-list" class="categories-list"></div>
+      </section>
+
+      <section id="codes-panel" hidden>
+        <div class="toolbar">
+          <h2>Coduri câștigate</h2>
+          <button type="button" id="refresh-codes-btn" class="btn btn-ghost btn-sm">Reîncarcă</button>
+        </div>
+
+        <div id="codes-stats" class="codes-stats"></div>
+
+        <div class="codes-filters">
+          <input type="search" id="codes-search" placeholder="Caută după cod, premiu, dispozitiv sau client...">
+          <select id="codes-status">
+            <option value="all">Toate codurile</option>
+            <option value="unused">Neutilizate</option>
+            <option value="used">Folosite</option>
+          </select>
+          <button type="button" id="scan-qr-btn" class="btn btn-primary btn-sm">Scanează QR</button>
+        </div>
+
+        <div id="qr-scan-wrap" class="qr-scan-wrap" hidden>
+          <div class="qr-scan-head">
+            <strong>Scanează codul QR al clientului</strong>
+            <button type="button" id="scan-qr-close" class="btn btn-ghost btn-sm">Închide</button>
+          </div>
+          <div id="qr-reader" class="qr-reader"></div>
+          <p class="muted small">Îndreaptă camera spre codul QR afișat de client.</p>
+        </div>
+
+        <div id="code-validation" class="code-validation" role="alert" hidden></div>
+
+        <div id="codes-list" class="codes-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <div id="modal-backdrop" class="modal-backdrop" hidden>
+    <div class="modal card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <h3 id="modal-title">Produs nou</h3>
+        <button type="button" id="modal-close" class="btn-icon" aria-label="Închide">✕</button>
+      </div>
+      <form id="product-form" class="modal-body">
+        <input type="hidden" id="prod-id">
+        <div class="grid-2">
+          <label class="field">
+            <span>Nume produs *</span>
+            <input type="text" id="prod-name" required placeholder="ex: Shaorma cu pui">
+          </label>
+          <label class="field">
+            <span>Categorie *</span>
+            <select id="prod-category" required></select>
+          </label>
+        </div>
+        <div class="grid-2">
+          <label class="field">
+            <span>Preț (LEI) *</span>
+            <input type="number" id="prod-price" min="0" step="0.5" required placeholder="26">
+          </label>
+          <label class="field">
+            <span>Gramaj / Volum</span>
+            <input type="text" id="prod-weight" placeholder="ex: 450 g sau 330 ml">
+          </label>
+        </div>
+        <label class="field">
+          <span>Descriere / Ingrediente</span>
+          <textarea id="prod-desc" rows="2" placeholder="lipie, piept de pui, salată..."></textarea>
+        </label>
+        <label class="field">
+          <span>Alergeni</span>
+          <input type="text" id="prod-allergens" placeholder="ex: gluten, ou, lapte">
+        </label>
+        <label class="field">
+          <span>Alergeni (EN)</span>
+          <input type="text" id="prod-allergens-en" placeholder="ex: gluten, egg, milk">
+        </label>
+        <div class="field">
+          <span>Imagine produs (opțional)</span>
+          <div class="upload-row">
+            <input type="text" id="prod-image" placeholder="assets/poza.jpg">
+            <label class="btn btn-ghost btn-sm upload-btn">
+              Încarcă poză
+              <input type="file" id="prod-file" accept="image/*" hidden>
+            </label>
+          </div>
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="prod-unavailable">
+          <span>Indisponibil / Stoc epuizat (apare estompat pe site)</span>
+        </label>
+        <div class="modal-foot">
+          <button type="button" id="modal-cancel" class="btn btn-ghost">Anulează</button>
+          <button type="submit" class="btn btn-primary">Salvează produsul</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
+  <script src="admin.js" defer></script>
+</body>
+</html>

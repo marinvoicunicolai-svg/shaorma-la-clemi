@@ -47,6 +47,12 @@ build/Release
 # Dependency directories
 node_modules/
 
+# Local persistent data (SQLite database)
+data/
+*.db
+*.db-wal
+*.db-shm
+
 # Optional npm cache directory
 .npm
 
