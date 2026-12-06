@@ -66,7 +66,7 @@ La încărcare, `loadSurpriseMode()` cere configul și afișează un singur mod:
 | `reducere` | Card festiv cu textul reducerii + buton „Vezi meniul / View menu" spre `/`; **fără** cod, **fără** QR, **fără** limită zilnică |
 
 - Textele ofertei sunt bilingve (`offerRo` / `offerEn`) și se injectează cu `setBilingual()` pe `#offer-title`.
-- `#offer-sub` se schimbă după mod: la `gratuit` explică codul/QR-ul, la `reducere` îndeamnă la ofertă.
+- `#surprise-sub` (subtitlul secțiunii) se schimbă după mod; `#offer-sub` (din card) e afișat **doar în `gratuit`**.
 - Cuvântul secret (`#offer-secret-wrap`) și generarea codului există **doar în `gratuit`**.
   Dacă adminul l-a setat, serverul **refuză** revendicarea fără el
   (`403`, `reason: secret-required | secret-invalid`).
@@ -74,8 +74,12 @@ La încărcare, `loadSurpriseMode()` cere configul și afișează un singur mod:
   (`localStorage.clemi_device_id`); serverul returnează codul existent cu `alreadyClaimed: true`.
 - Starea zilnică locală: `clemi_offer_daily_v2` (cheie `dayKey` + `code`), ca la joc (`clemi_slot_daily_v2`).
 - În `reducere`, `#offer-menu-btn` (`href="/"`, text bilingv „Vezi meniul / View menu") înlocuiește
-  butonul de revendicare; `#offer-claim-btn`, `#offer-secret-wrap` și `#offer-result` rămân ascunse,
-  iar `setupOfferClaim()` nu este apelat (deci nici `POST /api/surprise/claim`).
+  butonul de revendicare; `#offer-sub`, `#offer-claim-btn`, `#offer-secret-wrap`, `#offer-result`
+  și `#offer-error` rămân ascunse, iar `setupOfferClaim()` nu este apelat
+  (deci nici `POST /api/surprise/claim`).
+- `[hidden] { display: none !important; }` în `styles.css` — **obligatoriu**. `.btn` și `.offer-secret`
+  setează `display`, deci fără regula asta atributul `hidden` e ignorat de browser și elementele
+  rămân vizibile. (`admin.css` are deja aceeași regulă.)
 
 
 ### Urmărire sursă `?ref=`

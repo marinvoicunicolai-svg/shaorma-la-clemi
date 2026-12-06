@@ -506,6 +506,7 @@
       offerCfg.offerEn || (isFree ? "Free offer!" : "Special discount!")
     );
 
+    var offerSub = document.getElementById("offer-sub");
     var secretWrap = document.getElementById("offer-secret-wrap");
     var claimBtn = document.getElementById("offer-claim-btn");
     var menuBtn = document.getElementById("offer-menu-btn");
@@ -520,6 +521,9 @@
     }
 
     if (isFree) {
+      if (offerSub) {
+        offerSub.hidden = false;
+      }
       if (menuBtn) {
         menuBtn.hidden = true;
       }
@@ -533,6 +537,9 @@
       return;
     }
 
+    if (offerSub) {
+      offerSub.hidden = true;
+    }
     if (claimBtn) {
       claimBtn.hidden = true;
     }
