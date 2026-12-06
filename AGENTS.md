@@ -160,7 +160,7 @@ Schema codurilor trebuie să rămână compatibilă: `prize_codes` are coloanele
 | Service worker | `sw.js` (rădăcină) | `admin/sw.js` |
 | Nume | „Shaorma La Clemi" / „La Clemi" | „Admin La Clemi" / „Admin Clemi" |
 | `start_url` / `scope` | `/` | `/admin/` (scope `/admin/`) |
-| Cache | `clemi-static-v1` | `clemi-admin-v1` |
+| Cache | `clemi-static-v2` | `clemi-admin-v1` |
 | Legare | `index.html`: `<link rel="manifest">` + `<script>` cu `navigator.serviceWorker.register("/sw.js")` | `admin/index.html`: idem cu `/admin/manifest.json` și `/admin/sw.js` |
 
 Detalii importante:
@@ -173,13 +173,44 @@ Detalii importante:
 - **HTML**: rețea-întâi cu fallback la cache (offline). **CSS/JS/imagini**: cache-first.
 - **`cache.addAll` e înlocuit cu `cache.add(...).catch()`** per URL — un singur URL lipsă nu strică instalarea.
 - **La orice modificare a fișierelor statice (`styles.css`, `app.js`, `admin.js`, `*.css`, `*.js`),
-  mărește `CACHE_NAME`** (`clemi-static-v1` → `-v2`, respectiv `clemi-admin-v1`), altfel utilizatorii
+  mărește `CACHE_NAME`** (acum `clemi-static-v2` → `-v3`, respectiv `clemi-admin-v1`), altfel utilizatorii
   vechi primesc din cache varianta veche. `skipWaiting()` + `clients.claim()` fac schimbul imediat.
 - **Iconițe**: `icon-192.png` / `icon-512.png` generate din `assets/logo.jpeg` — decupaj pătrat 500×500
   centrat pe marcajul shaormăi (centru `777, 345`), fără textul „SHAORMA". Regenerate cu PowerShell +
   `System.Drawing` (nu există ImageMagick/Python în mediu). Ambele manifesturi le referă identic.
 - Instalabil pe telefon: HTTPS (Firebase) sau `localhost`. Adminul se instalează ca aplicație
   **separată** (nume + scope + iconițe proprii de intrare), deci scannerul QR se deschide standalone.
+
+
+## Etapa 4 — conținut real, livrare și ANPC
+
+Sursa adevărului pentru datele de contact este **`site-config.js`** (`window.SITE_CONFIG`).
+`app.js` le injectează în orice element cu `data-site` / `data-site-en` / `data-href` / `data-partner`.
+
+- **Adresă**: `Strada Amaradia nr. 31A, Craiova, Dolj` (`address` / `addressEn`).
+  Textele de rezervă din `index.html` și `legal.html` trebuie actualizate **manual** odată cu configul.
+- **Program**: `hours` / `hoursEn` = „Luni - Vineri: 10:00 - 22:00 | Sâmbătă - Duminică: 11:00 - 22:00".
+- **Hartă**: `mapsQuery = "Shaorma La Clemi, Strada Amaradia 31A, Craiova"` — din el derivă automat
+  iframe-ul (`setupMap`), butonul Google Maps, butonul Waze și linkul de recenzie Google.
+  Nu există `.map-fallback` (textul „Bloc interactiv Google Maps" a fost șters).
+- **Livrare** (`cfg.delivery`): `wolt` și `bolt` au URL real → `setupDelivery()` scoate clasa `is-soon`,
+  badge-ul „Curând" și pune „Comandă acum". `glovo` rămâne `""` → card `is-soon`.
+  **Cardul Tazz a fost eliminat complet** (HTML + cheia `delivery.tazz` + `.partner-logo-tazz`).
+  - Wolt: `https://wolt.com/ro/rou/craiova/restaurant/shaorma-la-clemi-6af6fc813b7f8a1c7291430e`
+  - Bolt: `https://food.bolt.eu/en/1052-craiova/p/5362931-shaorma-la-clemi/`
+  - `.partners` are **3** carduri: `repeat(3, ...)` de la 1200px; între 680–1199px al treilea card
+    ocupă toată lățimea rândului (`.partners > :last-child { grid-column: 1 / -1 }`).
+- **ANPC**: textele „SAL"/„SOL" au fost înlocuite cu **badge-uri SVG inline** în `index.html`
+  (`<svg class="anpc-badge">`, `viewBox="0 0 168 56"`, id-uri unice `anpcSalClip` / `anpcSolClip` /
+  `anpcStar`). Linkuri: SAL → `https://anpc.ro/ce-este-sal/`, SOL → `https://ec.europa.eu/consumers/odr`
+  (`anpcSalUrl` / `anpcSolUrl`). Nu există imagini ANPC în `assets/`.
+  `setupAnpcIcons()` rămâne un hook: dacă `salIcon` / `solIcon` primesc un URL, injectează `<img>`.
+- **Texte demonstrative șterse** (nu le reintroduce): „Grila este pregătită...",
+  „Secțiunea este pregătită pentru conectarea unui widget Google Reviews",
+  „Bloc interactiv Google Maps", „Aici pot fi adăugate pictogramele oficiale ANPC (SAL / SOL)".
+- Corectură typo: „Totul proaspăt, zilnic" (era „proaspat ,").
+- `legal.html` repetă adresa/programul în 3 locuri — ține-le în sincron cu `site-config.js`.
+- `sw.js`: `CACHE_NAME` **`clemi-static-v2`** (mărit la Etapa 4).
 
 
 ## Limba (RO/EN)

@@ -802,10 +802,6 @@ h4 {
   color: #ffc244;
 }
 
-.partner-logo-tazz {
-  color: #ff5b32;
-}
-
 .partner-logo-bolt {
   color: #5ce1a4;
 }
@@ -1101,10 +1097,6 @@ h4 {
   border: 0;
 }
 
-.map-fallback {
-  display: none;
-}
-
 .site-footer {
   padding-top: 44px;
   background: #080605;
@@ -1166,11 +1158,12 @@ h4 {
 .anpc-card {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   justify-content: center;
-  gap: 3px;
-  min-width: 86px;
-  padding: 9px 13px;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 168px;
+  padding: 6px;
   border: 1.5px solid rgba(255, 201, 60, 0.4);
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.03);
@@ -1182,33 +1175,15 @@ h4 {
   background: rgba(255, 201, 60, 0.08);
 }
 
-.anpc-mark {
-  color: var(--cream);
-  font-size: 1.05rem;
-  font-weight: 900;
-  letter-spacing: 0.14em;
-  line-height: 1;
-}
-
-.anpc-text {
-  color: var(--muted-2);
-  font-size: 0.6rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-.anpc-note {
-  margin-top: 9px;
-  max-width: 30ch;
-  color: var(--muted-2);
-  font-size: 0.7rem;
-  line-height: 1.45;
+.anpc-badge {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 
 .anpc-card img {
   display: block;
-  width: 76px;
+  width: 100%;
   height: auto;
   border-radius: 4px;
 }
@@ -1308,6 +1283,10 @@ h4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .partners > :last-child {
+    grid-column: 1 / -1;
+  }
+
   .delivery-note {
     flex-direction: row;
     align-items: center;
@@ -1397,7 +1376,11 @@ h4 {
 
 @media (min-width: 1200px) {
   .partners {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .partners > :last-child {
+    grid-column: auto;
   }
 
   .partner-card {
