@@ -7,6 +7,7 @@
   <meta name="description" content="Shaorma La Clemi din Craiova: carne fragedă la grătar, lipie caldă și sosuri făcute în casă. Comandă cu livrare sau ridică personal.">
   <meta name="theme-color" content="#0b0908">
   <link rel="icon" href="assets/logo.jpeg" type="image/jpeg">
+  <link rel="manifest" href="/manifest.json">
   <link rel="preload" as="image" href="assets/hero-shaorma-800.jpg" imagesrcset="assets/hero-shaorma-800.jpg 800w, assets/hero-shaorma.jpg 1400w" imagesizes="(min-width: 900px) 540px, 90vw" fetchpriority="high">
   <link rel="stylesheet" href="styles.css">
   <script src="site-config.js" defer></script>
@@ -372,5 +373,12 @@
       <span><strong data-en="Order">Comandă</strong> <small data-en="Delivery">Livrare</small></span>
     </a>
   </div>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", function () {
+        navigator.serviceWorker.register("/sw.js");
+      });
+    }
+  </script>
 </body>
 </html>

@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Admin – Shaorma La Clemi</title>
+  <meta name="theme-color" content="#f5b942">
+  <link rel="manifest" href="/admin/manifest.json">
   <link rel="stylesheet" href="admin.css">
 </head>
 <body>
@@ -218,5 +220,12 @@
 
   <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
   <script src="admin.js" defer></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", function () {
+        navigator.serviceWorker.register("/admin/sw.js");
+      });
+    }
+  </script>
 </body>
 </html>

@@ -28,11 +28,14 @@ Fișierele web stau direct în rădăcină — nu muta nimic în `src/` sau `pub
 | `products.json` | Meniul (citit de `app.js` și de `GET /api/products`) |
 | `surpriza/` | Mini-jocul păcănele, pagina izolată `/surpriza/` |
 | `admin/` | Panoul de administrare (`admin/index.html`, `admin.js`, `admin.css`) |
+| `admin/manifest.json` + `admin/sw.js` | PWA separat pentru admin (scope `/admin/`) |
 | `functions/` | Firebase Functions (`api`) — implementarea din producție a acelorași endpoint-uri |
 | `firestore.rules` | Reguli Firestore (modificate doar intenționat) |
 | `firebase.json` | Hosting + rewrites + functions + firestore |
 | `robots.txt` | Blochează `/surpriza/` și `/admin/` la crawlere |
 | `legal.html` | Termeni, confidențialitate, alergeni |
+| `manifest.json` + `sw.js` | PWA site principal (instalare + cache offline) |
+| `icon-192.png` / `icon-512.png` | Iconițe PWA (decupaj din `assets/logo.jpeg`) |
 | `server.js` | Server local Express (nu se deployează; blocat de static host) |
 | `assets/` | Imagini (`logo.jpeg`, `hero-shaorma*.jpg`, produse) |
 | `data/` | SQLite local (git-ignored) |
@@ -144,8 +147,40 @@ Schema codurilor trebuie să rămână compatibilă: `prize_codes` are coloanele
 
 - Hosting: root-ul repo-ului, rewrites pentru `/admin`, `/admin/**` → `admin/index.html` și `/api/**` → function `api` (europe-west1).
 - Nu este nevoie de rewrite pentru `/surpriza/`: folderul are `index.html`, deci e servit direct.
+- **Fișierele statice existente bat rewrites** (cum e clasicul SPA `**` → `index.html`), deci
+  `/admin/sw.js` și `/admin/manifest.json` se servesc ca fișiere, nu prin rewrite-ul `/admin/**`.
 - Firestore: `firestore.rules`. Functions: `functions/` (nodejs22).
 - Deploy: `firebase deploy` (doar la cerere).
+
+## PWA (Etapa 3) — două aplicații separate
+
+| | Site clienți | Panou admin |
+|---|---|---|
+| Manifest | `manifest.json` (rădăcină) | `admin/manifest.json` |
+| Service worker | `sw.js` (rădăcină) | `admin/sw.js` |
+| Nume | „Shaorma La Clemi" / „La Clemi" | „Admin La Clemi" / „Admin Clemi" |
+| `start_url` / `scope` | `/` | `/admin/` (scope `/admin/`) |
+| Cache | `clemi-static-v1` | `clemi-admin-v1` |
+| Legare | `index.html`: `<link rel="manifest">` + `<script>` cu `navigator.serviceWorker.register("/sw.js")` | `admin/index.html`: idem cu `/admin/manifest.json` și `/admin/sw.js` |
+
+Detalii importante:
+
+- **Doar un SW controlează un scope.** `/admin/**` e preluat de `admin/sw.js` (scope mai specific);
+  `sw.js` **ignoră explicit** `/admin/**` și `/api/**` ca să nu se ceară pe sine.
+- **`/api/**` trece mereu pe rețea** (niciodată cache) — altfel editările din admin nu s-ar vedea.
+- **`products.json` e cache-first cu cheie normalizată** (fără `?v=`), dar e suprascriis imediat de
+  `GET /api/products` din `app.js`, deci meniul rămâne proaspăt.
+- **HTML**: rețea-întâi cu fallback la cache (offline). **CSS/JS/imagini**: cache-first.
+- **`cache.addAll` e înlocuit cu `cache.add(...).catch()`** per URL — un singur URL lipsă nu strică instalarea.
+- **La orice modificare a fișierelor statice (`styles.css`, `app.js`, `admin.js`, `*.css`, `*.js`),
+  mărește `CACHE_NAME`** (`clemi-static-v1` → `-v2`, respectiv `clemi-admin-v1`), altfel utilizatorii
+  vechi primesc din cache varianta veche. `skipWaiting()` + `clients.claim()` fac schimbul imediat.
+- **Iconițe**: `icon-192.png` / `icon-512.png` generate din `assets/logo.jpeg` — decupaj pătrat 500×500
+  centrat pe marcajul shaormăi (centru `777, 345`), fără textul „SHAORMA". Regenerate cu PowerShell +
+  `System.Drawing` (nu există ImageMagick/Python în mediu). Ambele manifesturi le referă identic.
+- Instalabil pe telefon: HTTPS (Firebase) sau `localhost`. Adminul se instalează ca aplicație
+  **separată** (nume + scope + iconițe proprii de intrare), deci scannerul QR se deschide standalone.
+
 
 ## Limba (RO/EN)
 
