@@ -38,9 +38,9 @@
     <section class="section slot-section" id="pacanele">
       <div class="wrap">
         <div class="section-head">
-          <p class="eyebrow"><span data-en="Mini-game">Mini-joc</span></p>
-          <h1><span data-en="Clemi's Slots — Win at Shaorma!">Păcănelele lui Clemi — Câștigă la Shaorma!</span></h1>
-          <p class="section-sub" data-en="Spin once a day. Every spin wins a prize you can claim right away on WhatsApp.">Învârte o dată pe zi. Fiecare rotire îți aduce un premiu pe care îl revendici direct pe WhatsApp.</p>
+          <p class="eyebrow"><span id="surprise-eyebrow" data-en="Mini-game">Mini-joc</span></p>
+          <h1 id="surprise-title" data-en="Clemi's Slots — Win at Shaorma!">Păcănelele lui Clemi — Câștigă la Shaorma!</h1>
+          <p class="section-sub" id="surprise-sub" data-en="Spin once a day. Every spin wins a prize you can claim right away on WhatsApp.">Învârte o dată pe zi. Fiecare rotire îți aduce un premiu pe care îl revendici direct pe WhatsApp.</p>
         </div>
 
         <div class="slot-machine" id="slot-machine">
@@ -83,6 +83,39 @@
           </div>
 
           <p class="slot-error" id="slot-error" role="alert" hidden></p>
+        </div>
+
+        <div class="offer-card" id="offer-card" hidden>
+          <div class="offer-emoji" aria-hidden="true">🎁</div>
+          <p class="eyebrow"><span id="offer-eyebrow" data-en="Today's offer">Oferta zilei</span></p>
+          <h2 class="offer-title" id="offer-title" data-en="Today's offer at Shaorma La Clemi">Oferta zilei la Shaorma La Clemi</h2>
+          <p class="offer-sub" id="offer-sub" data-en="Claim your unique code and show the QR at the counter. One code per day, per device.">Revendică-ți codul unic și arată QR-ul la casă. Un cod pe zi, per dispozitiv.</p>
+
+          <div class="offer-secret" id="offer-secret-wrap" hidden>
+            <label for="offer-secret-input" id="offer-secret-label" data-en="Secret word from our TikTok">Cuvântul secret din TikTok-ul nostru</label>
+            <input type="text" id="offer-secret-input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="••••••">
+            <p class="offer-secret-error" id="offer-secret-error" role="alert" hidden></p>
+          </div>
+
+          <button class="btn btn-gold offer-claim-btn" type="button" id="offer-claim-btn">
+            <span data-en="Claim code">Revendică codul</span>
+          </button>
+
+          <div class="offer-result" id="offer-result" hidden>
+            <p class="slot-code-line">
+              <span data-en="Unique code:">Cod unic:</span>
+              <strong class="slot-code" id="offer-code"></strong>
+            </p>
+            <div class="slot-qr" id="offer-qr" hidden>
+              <div class="slot-qr-box" id="offer-qr-box"></div>
+              <p class="slot-qr-caption">
+                <span data-en="Show this QR at the counter for validation">Arată acest QR la casă pentru validare</span>
+              </p>
+            </div>
+            <p class="slot-daily-note" id="offer-daily-note"></p>
+          </div>
+
+          <p class="slot-error" id="offer-error" role="alert" hidden></p>
         </div>
 
         <div class="surprise-back-row">

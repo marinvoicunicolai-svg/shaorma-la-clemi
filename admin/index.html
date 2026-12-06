@@ -43,6 +43,7 @@
       <nav class="admin-tabs" aria-label="Secțiuni admin">
         <button type="button" class="admin-tab is-active" data-tab="menu">Meniu</button>
         <button type="button" class="admin-tab" data-tab="codes">Coduri câștigate</button>
+        <button type="button" class="admin-tab" data-tab="surprise">Surpriza Zilei</button>
       </nav>
 
       <div id="toast" class="toast" hidden></div>
@@ -85,6 +86,65 @@
         <div id="code-validation" class="code-validation" role="alert" hidden></div>
 
         <div id="codes-list" class="codes-list"></div>
+      </section>
+
+      <section id="surprise-panel" hidden>
+        <div class="toolbar">
+          <h2>Surpriza Zilei</h2>
+          <button type="button" id="refresh-surprise-btn" class="btn btn-ghost btn-sm">Reîncarcă</button>
+        </div>
+
+        <div class="card surprise-card">
+          <p class="muted">
+            Alege modul activ pentru pagina <code>/surpriza/</code>. Se aplică imediat tuturor vizitatorilor.
+          </p>
+
+          <div class="mode-options" role="radiogroup" aria-label="Mod activ">
+            <label class="mode-option">
+              <input type="radio" name="surprise-mode" value="joc" id="mode-joc" checked>
+              <span class="mode-title">Joc</span>
+              <span class="mode-desc">Mini-jocul de păcănele existent.</span>
+            </label>
+            <label class="mode-option">
+              <input type="radio" name="surprise-mode" value="gratuit" id="mode-gratuit">
+              <span class="mode-title">Ofertă gratuită</span>
+              <span class="mode-desc">Produs gratuit (ex: sos), cu cod și QR.</span>
+            </label>
+            <label class="mode-option">
+              <input type="radio" name="surprise-mode" value="reducere" id="mode-reducere">
+              <span class="mode-title">Reducere</span>
+              <span class="mode-desc">Reducere procentuală, cu cod și QR.</span>
+            </label>
+          </div>
+
+          <div id="offer-fields" class="offer-fields" hidden>
+            <div class="grid-2">
+              <label class="field">
+                <span>Descriere ofertă (RO)</span>
+                <input type="text" id="surprise-offer-ro" placeholder="ex: Sos gratuit la orice shaorma">
+              </label>
+              <label class="field">
+                <span>Descriere ofertă (EN)</span>
+                <input type="text" id="surprise-offer-en" placeholder="ex: Free sauce with any shawarma">
+              </label>
+            </div>
+          </div>
+
+          <label class="field">
+            <span>Cuvânt secret TikTok (opțional)</span>
+            <input type="text" id="surprise-secret" placeholder="ex: shaorma — lasă gol dacă nu vrei verificare">
+          </label>
+          <p class="muted small">
+            Dacă este completat, clientul trebuie să introducă exact acest cuvânt pe
+            <code>/surpriza/</code> pentru a revendica oferta gratuită sau reducerea.
+          </p>
+
+          <p id="surprise-saved-at" class="muted small">Nicio salvare încă.</p>
+
+          <div class="modal-foot">
+            <button type="button" id="surprise-save-btn" class="btn btn-primary">Salvează configurația</button>
+          </div>
+        </div>
       </section>
     </main>
   </div>

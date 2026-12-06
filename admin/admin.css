@@ -554,4 +554,93 @@ body {
   .product-row { flex-direction: column; align-items: stretch; }
   .product-controls { justify-content: space-between; }
   .actions-cell { text-align: left; }
+  .mode-options { grid-template-columns: 1fr; }
 }
+
+/* Surpriza Zilei */
+.surprise-card {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.surprise-card code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background: rgba(0, 0, 0, 0.06);
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-size: 0.86rem;
+}
+
+.mode-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.mode-option {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  background: #fafafa;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.mode-option:hover {
+  border-color: #d1d5db;
+  background: #fff;
+}
+
+.mode-option:has(input:checked) {
+  border-color: var(--primary);
+  background: #fef2f2;
+}
+
+.mode-option input {
+  margin: 0 0 4px;
+  accent-color: var(--primary);
+}
+
+.mode-title {
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.mode-option:has(input:checked) .mode-title {
+  color: var(--primary);
+}
+
+.mode-desc {
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.offer-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  background: #fcfcfd;
+}
+
+.ref-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #3730a3;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ref-cell { min-width: 110px; }
+

@@ -18,6 +18,10 @@ const SEED_MENU = require("./products.json");
 const CODES_COLLECTION = "prize_codes";
 const LIMITS_COLLECTION = "spin_limits";
 const MENU_DOC = db.collection("settings").doc("menu");
+const SURPRISE_DOC = db.collection("settings").doc("surprise");
+
+const SURPRISE_MODES = ["joc", "gratuit", "reducere"];
+const OFFER_PRIZE_IDS = ["gratuit", "reducere"];
 
 const SPIN_WINDOW_MS = 24 * 60 * 60 * 1000;
 
@@ -155,6 +159,90 @@ function hashIp(ip) {
   return crypto.createHash("sha256").update(String(ip || "unknown")).digest("hex");
 }
 
+function sanitizeRef(value) {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, "")
+    .slice(0, 40);
+}
+
+function sanitizeDeviceId(value) {
+  return String(value || "")
+    .trim()
+    .replace(/[^A-Za-z0-9_-]/g, "")
+    .slice(0, 64);
+}
+
+function cleanOfferText(value) {
+  return String(value || "").trim().slice(0, 200);
+}
+
+function normalizeSurpriseConfig(data) {
+  const source = data || {};
+  return {
+    mode: SURPRISE_MODES.indexOf(source.mode) !== -1 ? source.mode : "joc",
+    offerRo: cleanOfferText(source.offerRo),
+    offerEn: cleanOfferText(source.offerEn),
+    secretWord: String(source.secretWord || "").trim().slice(0, 60),
+    updatedAt: String(source.updatedAt || "")
+  };
+}
+
+function offerPrize(cfg) {
+  if (cfg.mode === "gratuit") {
+    return {
+      id: "gratuit",
+      codeTag: "GRATIS",
+      symbol: "🎁",
+      ro: cfg.offerRo || "Ofertă gratuită Shaorma La Clemi!",
+      en: cfg.offerEn || "Free Shaorma La Clemi offer!"
+    };
+  }
+  return {
+    id: "reducere",
+    codeTag: "REDUCERE",
+    symbol: "🏷",
+    ro: cfg.offerRo || "Reducere Shaorma La Clemi!",
+    en: cfg.offerEn || "Shaorma La Clemi discount!"
+  };
+}
+
+async function findExistingOfferCode(deviceId, ip) {
+  const today = new Date().toISOString().slice(0, 10);
+  let snap;
+
+  if (deviceId) {
+    snap = await db
+      .collection(CODES_COLLECTION)
+      .where("deviceId", "==", deviceId)
+      .limit(100)
+      .get();
+  } else if (ip) {
+    snap = await db
+      .collection(CODES_COLLECTION)
+      .where("clientIp", "==", ip)
+      .limit(100)
+      .get();
+  } else {
+    return null;
+  }
+
+  const offerIds = OFFER_PRIZE_IDS.reduce(function (acc, id) {
+    acc[id] = true;
+    return acc;
+  }, {});
+
+  const docs = snap.docs;
+  for (let i = 0; i < docs.length; i += 1) {
+    const row = docs[i].data() || {};
+    if (!offerIds[row.prizeId]) continue;
+    if (String(row.createdAt || "").slice(0, 10) !== today) continue;
+    return Object.assign({ id: docs[i].id }, row);
+  }
+  return null;
+}
+
 async function enforceSpinLimit(ip) {
   const ref = db.collection(LIMITS_COLLECTION).doc(hashIp(ip));
 
@@ -199,7 +287,8 @@ async function enforceSpinLimit(ip) {
   });
 }
 
-async function createPrizeCode(prize, ip, device, createdAt) {
+async function createPrizeCode(prize, ip, device, createdAt, extra) {
+  const extraData = extra || {};
   const baseData = {
     prizeId: prize.id,
     symbol: prize.symbol,
@@ -208,6 +297,8 @@ async function createPrizeCode(prize, ip, device, createdAt) {
     createdAt,
     clientIp: ip,
     device,
+    ref: extraData.ref || null,
+    deviceId: extraData.deviceId || null,
     used: false,
     usedAt: null,
     usedBy: null,
@@ -392,6 +483,49 @@ app.put("/api/products", requireAuth, async function (req, res) {
   }
 });
 
+// ---------------------------------------------------------------------------
+// Configuratia paginii /surpriza/ (mod: joc | gratuit | reducere).
+// ---------------------------------------------------------------------------
+
+app.get("/api/surprise/config", async function (req, res) {
+  try {
+    const snap = await SURPRISE_DOC.get();
+    const cfg = normalizeSurpriseConfig(snap.exists ? snap.data() : null);
+    const authenticated = verifySessionToken(getSessionToken(req));
+
+    res.json({
+      mode: cfg.mode,
+      offerRo: cfg.offerRo,
+      offerEn: cfg.offerEn,
+      secretRequired: Boolean(cfg.secretWord),
+      secretWord: authenticated ? cfg.secretWord : null,
+      updatedAt: cfg.updatedAt || null
+    });
+  } catch (err) {
+    console.error("Nu am putut citi configurația surprizei:", err);
+    res.status(500).json({ error: "Nu am putut citi configurația surprizei." });
+  }
+});
+
+app.put("/api/surprise/config", requireAuth, async function (req, res) {
+  const body = req.body || {};
+  const config = {
+    mode: SURPRISE_MODES.indexOf(body.mode) !== -1 ? body.mode : "joc",
+    offerRo: cleanOfferText(body.offerRo),
+    offerEn: cleanOfferText(body.offerEn),
+    secretWord: String(body.secretWord || "").trim().slice(0, 60),
+    updatedAt: new Date().toISOString()
+  };
+
+  try {
+    await SURPRISE_DOC.set(config, { merge: true });
+    res.json({ ok: true, updatedAt: config.updatedAt });
+  } catch (err) {
+    console.error("Nu am putut salva configurația surprizei:", err);
+    res.status(500).json({ error: "Nu am putut salva configurația surprizei." });
+  }
+});
+
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 },
@@ -451,6 +585,9 @@ app.post("/api/upload", requireAuth, upload.single("image"), async function (req
 
 app.post("/api/spin", async function (req, res) {
   const ip = getClientIp(req);
+  const body = req.body || {};
+  const ref = sanitizeRef(body.ref);
+  const deviceId = sanitizeDeviceId(body.deviceId);
 
   try {
     const limit = await enforceSpinLimit(ip);
@@ -469,7 +606,7 @@ app.post("/api/spin", async function (req, res) {
     const prize = pickWeightedPrize();
     const createdAt = new Date().toISOString();
     const device = describeDevice(req.headers["user-agent"]);
-    const code = await createPrizeCode(prize, ip, device, createdAt);
+    const code = await createPrizeCode(prize, ip, device, createdAt, { ref, deviceId });
 
     res.json({
       ok: true,
@@ -479,11 +616,86 @@ app.post("/api/spin", async function (req, res) {
       prizeRo: prize.ro,
       prizeEn: prize.en,
       createdAt,
-      device
+      device,
+      ref
     });
   } catch (err) {
     console.error("Eroare la rotire:", err);
     res.status(500).json({ error: "Nu am putut salva codul câștigat." });
+  }
+});
+
+// Revendicare cod pentru ofertele /surpriza/ (mod gratuit | reducere).
+app.post("/api/surprise/claim", async function (req, res) {
+  const body = req.body || {};
+  const ip = getClientIp(req);
+  const ref = sanitizeRef(body.ref);
+  const deviceId = sanitizeDeviceId(body.deviceId);
+  const givenSecret = String(body.secretWord || "").trim();
+
+  let cfg;
+  try {
+    const snap = await SURPRISE_DOC.get();
+    cfg = normalizeSurpriseConfig(snap.exists ? snap.data() : null);
+  } catch (err) {
+    console.error("Nu am putut citi configurația surprizei:", err);
+    return res.status(500).json({ error: "Nu am putut citi configurația surprizei." });
+  }
+
+  if (cfg.mode === "joc") {
+    return res.status(400).json({ error: "Modul activ este jocul. Folosește rotirea." });
+  }
+
+  if (cfg.secretWord) {
+    if (!givenSecret) {
+      return res
+        .status(403)
+        .json({ error: "Introdu cuvântul secret pentru a revendica oferta.", reason: "secret-required" });
+    }
+    if (givenSecret.toLowerCase() !== cfg.secretWord.toLowerCase()) {
+      return res
+        .status(403)
+        .json({ error: "Cuvântul secret este incorect.", reason: "secret-invalid" });
+    }
+  }
+
+  try {
+    const existing = await findExistingOfferCode(deviceId, ip);
+    if (existing) {
+      return res.json({
+        ok: true,
+        alreadyClaimed: true,
+        code: existing.code,
+        prizeId: existing.prizeId,
+        symbol: existing.symbol,
+        prizeRo: existing.prizeRo,
+        prizeEn: existing.prizeEn,
+        createdAt: existing.createdAt,
+        device: existing.device || null,
+        ref: existing.ref || null
+      });
+    }
+
+    const prize = offerPrize(cfg);
+    const createdAt = new Date().toISOString();
+    const device = describeDevice(req.headers["user-agent"]);
+    const code = await createPrizeCode(prize, ip, device, createdAt, { ref, deviceId });
+
+    res.json({
+      ok: true,
+      alreadyClaimed: false,
+      code,
+      prizeId: prize.id,
+      symbol: prize.symbol,
+      prizeRo: prize.ro,
+      prizeEn: prize.en,
+      createdAt,
+      device,
+      ref
+    });
+  } catch (err) {
+    console.error("Eroare la revendicarea ofertei:", err);
+    res.status(500).json({ error: "Nu am putut salva codul ofertei." });
   }
 });
 
@@ -552,7 +764,7 @@ app.get("/api/codes", requireAuth, async function (req, res) {
 
     if (q) {
       rows = rows.filter(function (row) {
-        return [row.code, row.prizeRo, row.prizeEn, row.usedBy, row.device].some(function (value) {
+        return [row.code, row.prizeRo, row.prizeEn, row.usedBy, row.device, row.ref].some(function (value) {
           return String(value || "").toLowerCase().indexOf(q) !== -1;
         });
       });
@@ -578,6 +790,7 @@ app.get("/api/codes", requireAuth, async function (req, res) {
           prizeEn: row.prizeEn,
           createdAt: row.createdAt,
           device: row.device || null,
+          ref: row.ref || null,
           whatsappClickedAt: row.whatsappClickedAt || null,
           used: Boolean(row.used),
           usedAt: row.usedAt || null,

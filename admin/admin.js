@@ -25,6 +25,12 @@
   var toastEl = document.getElementById("toast");
   var menuPanel = document.getElementById("menu-panel");
   var codesPanel = document.getElementById("codes-panel");
+  var surprisePanel = document.getElementById("surprise-panel");
+  var surpriseOfferRo = document.getElementById("surprise-offer-ro");
+  var surpriseOfferEn = document.getElementById("surprise-offer-en");
+  var surpriseSecret = document.getElementById("surprise-secret");
+  var offerFields = document.getElementById("offer-fields");
+  var surpriseSavedAt = document.getElementById("surprise-saved-at");
   var codesList = document.getElementById("codes-list");
   var codesStats = document.getElementById("codes-stats");
   var codesSearch = document.getElementById("codes-search");
@@ -95,7 +101,7 @@
       }
       switchTab("codes", { code: hashState.code });
     } else {
-      switchTab(activeTab);
+      switchTab(hashState.tab);
     }
   }
 
@@ -218,6 +224,9 @@
       if (prize) {
         html += '<div class="cv-prize">Premiu: <strong>' + escapeHtml(prize) + '</strong></div>';
       }
+      if (match && match.ref) {
+        html += '<div class="cv-detail">Sursă (ref): <strong>' + escapeHtml(match.ref) + "</strong></div>";
+      }
       html += '<div class="cv-actions">';
       html +=
         '<button type="button" class="btn cv-validate-btn js-validate-code" data-code="' +
@@ -240,6 +249,9 @@
       var usedPrize = prizeLabel(match);
       if (usedPrize) {
         html += '<div class="cv-prize">Premiu: <strong>' + escapeHtml(usedPrize) + '</strong></div>';
+      }
+      if (match && match.ref) {
+        html += '<div class="cv-detail">Sursă (ref): <strong>' + escapeHtml(match.ref) + "</strong></div>";
       }
       html += '</div>';
     } else if (type === "invalid") {
@@ -329,7 +341,7 @@
 
     var html =
       '<div class="codes-table-wrap"><table class="codes-table"><thead><tr>' +
-      "<th>Cod</th><th>Premiu</th><th>Dispozitiv</th><th>Generat</th><th>Apăsat WhatsApp</th><th>Status</th><th></th>" +
+      "<th>Cod</th><th>Premiu</th><th>Dispozitiv</th><th>Sursă (ref)</th><th>Generat</th><th>Apăsat WhatsApp</th><th>Status</th><th></th>" +
       "</tr></thead><tbody>";
 
     codes.forEach(function (item) {
@@ -338,6 +350,12 @@
       html += '<td><code class="code-text">' + escapeHtml(item.code) + "</code></td>";
       html += "<td>" + escapeHtml(item.symbol ? item.symbol + " " : "") + escapeHtml(item.prizeRo) + "</td>";
       html += '<td class="device-cell">' + escapeHtml(item.device || "Necunoscut") + "</td>";
+      html +=
+        '<td class="ref-cell">' +
+        (item.ref
+          ? '<span class="ref-badge">' + escapeHtml(item.ref) + "</span>"
+          : '<span class="muted">—</span>') +
+        "</td>";
       html += '<td class="nowrap">' + escapeHtml(formatDate(item.createdAt)) + "</td>";
       html += '<td class="nowrap">' +
         (item.whatsappClickedAt
@@ -374,7 +392,7 @@
 
   function switchTab(tab, options) {
     options = options || {};
-    activeTab = tab === "codes" ? "codes" : "menu";
+    activeTab = tab === "codes" ? "codes" : tab === "surprise" ? "surprise" : "menu";
     document.querySelectorAll(".admin-tab").forEach(function (btn) {
       var isActive = btn.getAttribute("data-tab") === activeTab;
       btn.classList.toggle("is-active", isActive);
@@ -382,6 +400,7 @@
     });
     menuPanel.hidden = activeTab !== "menu";
     codesPanel.hidden = activeTab !== "codes";
+    surprisePanel.hidden = activeTab !== "surprise";
 
     if (activeTab === "codes") {
       var targetHash = options.code
@@ -391,12 +410,78 @@
         history.replaceState(null, "", targetHash);
       }
       loadCodes();
-    } else {
-      stopQrScanner();
-      if (window.location.hash.indexOf("#codes") === 0) {
-        history.replaceState(null, "", window.location.pathname + window.location.search);
-      }
+      return;
     }
+
+    stopQrScanner();
+
+    if (activeTab === "surprise") {
+      if (window.location.hash !== "#surprise") {
+        history.replaceState(null, "", "#surprise");
+      }
+      loadSurpriseConfig();
+      return;
+    }
+
+    if (window.location.hash) {
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+  }
+
+  function currentSurpriseMode() {
+    var checked = document.querySelector('input[name="surprise-mode"]:checked');
+    return checked ? checked.value : "joc";
+  }
+
+  function toggleOfferFields() {
+    if (!offerFields) return;
+    offerFields.hidden = currentSurpriseMode() === "joc";
+  }
+
+  function loadSurpriseConfig() {
+    api("/api/surprise/config")
+      .then(function (data) {
+        var mode = data && data.mode ? data.mode : "joc";
+        var radio = document.querySelector('input[name="surprise-mode"][value="' + mode + '"]');
+        if (radio) {
+          radio.checked = true;
+        }
+        surpriseOfferRo.value = (data && data.offerRo) || "";
+        surpriseOfferEn.value = (data && data.offerEn) || "";
+        surpriseSecret.value = (data && data.secretWord) || "";
+        surpriseSavedAt.textContent =
+          data && data.updatedAt
+            ? "Ultima salvare: " + formatDate(data.updatedAt)
+            : "Nicio salvare încă. Mod implicit: joc.";
+        toggleOfferFields();
+      })
+      .catch(function (err) {
+        showToast(err.message);
+      });
+  }
+
+  function saveSurpriseConfig() {
+    var payload = {
+      mode: currentSurpriseMode(),
+      offerRo: surpriseOfferRo.value.trim(),
+      offerEn: surpriseOfferEn.value.trim(),
+      secretWord: surpriseSecret.value.trim()
+    };
+
+    api("/api/surprise/config", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    })
+      .then(function (data) {
+        showToast("Configurația surprizei a fost salvată!");
+        if (data && data.updatedAt) {
+          surpriseSavedAt.textContent = "Ultima salvare: " + formatDate(data.updatedAt);
+        }
+      })
+      .catch(function (err) {
+        showToast(err.message);
+      });
   }
 
   function openModal(product) {
@@ -530,11 +615,17 @@
       }
       switchTab("codes", { code: hashState.code });
     } else {
-      switchTab("menu");
+      switchTab(hashState.tab);
     }
   });
 
   document.getElementById("refresh-codes-btn").addEventListener("click", loadCodes);
+
+  document.getElementById("refresh-surprise-btn").addEventListener("click", loadSurpriseConfig);
+  document.getElementById("surprise-save-btn").addEventListener("click", saveSurpriseConfig);
+  document.querySelectorAll('input[name="surprise-mode"]').forEach(function (radio) {
+    radio.addEventListener("change", toggleOfferFields);
+  });
   codesStatus.addEventListener("change", loadCodes);
   codesSearch.addEventListener("input", function () {
     var raw = codesSearch.value.trim().toUpperCase();
@@ -628,7 +719,10 @@
       }
     }
 
-    return { tab: tab === "codes" ? "codes" : "menu", code: code };
+    return {
+      tab: tab === "codes" ? "codes" : tab === "surprise" ? "surprise" : "menu",
+      code: code
+    };
   }
 
   function extractCodeFromQrText(text) {

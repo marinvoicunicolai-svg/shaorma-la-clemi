@@ -41,9 +41,9 @@ Fișierele web stau direct în rădăcină — nu muta nimic în `src/` sau `pub
 
 Creată prin extragerea mini-jocului din pagina principală. Nu re-integra jocul în `index.html`.
 
-- `surpriza/index.html` — HTML-ul jocului + header cu switch RO/EN + buton de întoarcere + footer cu disclaimer
-- `surpriza/surpriza.css` — tot CSS-ul `.slot-*` / confetti (mutat din `styles.css`); încarcă și `../styles.css` pentru stilurile de bază
-- `surpriza/surpriza.js` — logica jocului + schimbarea limbii (IIFE proprie, independent de `app.js`)
+- `surpriza/index.html` — HTML-ul jocului + cardul de ofertă + header cu switch RO/EN + buton de întoarcere + footer cu disclaimer
+- `surpriza/surpriza.css` — tot CSS-ul `.slot-*` / `.offer-*` / confetti; încarcă și `../styles.css` pentru stilurile de bază
+- `surpriza/surpriza.js` — logica jocului, a ofertelor și a limbii (IIFE proprie, independent de `app.js`)
 
 Detalii importante:
 
@@ -52,6 +52,33 @@ Detalii importante:
 - Butonul „← Înapoi la meniu / Back to menu" → `/` (bilingv, `data-ro` / `data-en`).
 - Footer: promoție 100% gratuită, fără bani reali, premii exclusiv produse/reduceri Shaorma La Clemi.
 - Căile relative din pagină: `../styles.css`, `../site-config.js`, `../assets/logo.jpeg`.
+- Elemente cu id-uri folosite de JS: `#surprise-eyebrow`, `#surprise-title`, `#surprise-sub`
+  (textele de titlu se schimbă dinamic după mod), `#slot-machine` (mod joc) și `#offer-card` (mod ofertă).
+
+### Modurile active (`GET /api/surprise/config`)
+
+La încărcare, `loadSurpriseMode()` cere configul și afișează un singur mod:
+
+| Mod | Ce vede clientul |
+|---|---|
+| `joc` | Mini-jocul de păcănele existent (comportamentul implicit) |
+| `gratuit` | Card festiv + buton „Revendică codul / Claim code" + cod unic + QR |
+| `reducere` | Identic cu `gratuit`, dar cu textul reducerii |
+
+- Textele ofertei sunt bilingve (`offerRo` / `offerEn`) și se injectează cu `setBilingual()` pe `#offer-title`.
+- Dacă adminul a setat „Cuvânt secret TikTok", apare `#offer-secret-wrap` și serverul **refuză**
+  revendicarea fără cuvântul corect (`403`, `reason: secret-required | secret-invalid`).
+- Limita: **1 cod de ofertă pe zi per dispozitiv** — id-ul dispozitivului e în `localStorage` (`clemi_device_id`);
+  serverul returnează codul existent cu `alreadyClaimed: true` în loc să creeze altul.
+- Starea zilnică locală: `clemi_offer_daily_v2` (cheie `dayKey` + `code`), ca la joc (`clemi_slot_daily_v2`).
+
+### Urmărire sursă `?ref=`
+
+- `/surpriza/?ref=tiktok` → eticheta e curățată (lowercase, `[a-z0-9_-]`, max 40), păstrată în
+  `localStorage` (`clemi_ref_tag`) și trimisă la **oricare** generare de cod (`/api/spin` și `/api/surprise/claim`).
+- Câmpurile salvate: `ref` și `device_id` (SQLite) / `ref` și `deviceId` (Firestore).
+- În admin, coloana „Sursă (ref)" din lista de coduri + linia „Sursă (ref)" în bannerul de validare
+  (la scanare QR sau căutare). Căutarea include și `ref`.
 
 ## Butonul plutitor (pagina principală)
 
@@ -65,25 +92,40 @@ Detalii importante:
 
 ## Legătura cu `/admin/` (fluxul premiilor)
 
-1. `surpriza/surpriza.js` apelează `POST /api/spin` → primește `prizeId`, `symbol`, `prizeRo`, `prizeEn`, `code`.
-2. Codul se salvează în `localStorage` sub cheia `clemi_slot_daily_v2` (o rotire pe zi per dispozitiv).
-3. La revendicarea pe WhatsApp: `POST /api/codes/:code/claim-click` (trimis cu `navigator.sendBeacon`).
-4. QR-ul din rezultat duce către panoul de validare:
+1. `surpriza/surpriza.js` apelează `POST /api/spin` (mod joc) sau `POST /api/surprise/claim` (mod ofertă)
+   → primește `prizeId`, `symbol`, `prizeRo`, `prizeEn`, `code` (± `ref`).
+2. Codul se salvează în `localStorage` sub cheia `clemi_slot_daily_v2` (joc) sau `clemi_offer_daily_v2` (ofertă).
+3. La revendicarea pe WhatsApp (doar mod joc): `POST /api/codes/:code/claim-click` (`navigator.sendBeacon`).
+4. QR-ul din rezultat duce către același panou de validare:
    `https://shaorma-la-clemi-ro-7aae1.web.app/admin/#codes?code=<CODE>`
 5. În `/admin/`, codul se marchează ca folosit prin `POST /api/codes/:code/use` (necesită autentificare).
+
+### Panoul „Surpriza Zilei" (`admin/` → tab-ul `data-tab="surprise"`)
+
+- Trei radio-uri: `joc` / `gratuit` / `reducere` (`input[name="surprise-mode"]`).
+- Câmpuri bilingve `#surprise-offer-ro` / `#surprise-offer-en` (ascunse când modul e `joc`).
+- Câmp opțional `#surprise-secret` — „Cuvânt secret TikTok".
+- Se salvează cu `PUT /api/surprise/config`; se încarcă cu `GET /api/surprise/config`
+  (varianta autentificată conține și `secretWord`, cea publică doar `secretRequired: true`).
+- Stocare: tabelă SQLite `surprise_config` (rând unic `id = 1`) / document Firestore `settings/surprise`.
 
 Endpoint-uri API (identice local în `server.js` și în producție în `functions/index.js`):
 
 | Endpoint | Acces | Rol |
 |---|---|---|
-| `POST /api/spin` | public | Generează premiul + codul unic |
+| `POST /api/spin` | public | Generează premiul + codul unic (acceptă `ref`, `deviceId`) |
+| `POST /api/surprise/claim` | public | Cod de ofertă (`gratuit`/`reducere`), 1/zi per dispozitiv, verifică `secretWord` |
+| `GET /api/surprise/config` | public | Modul activ + textele ofertei (`secretWord` doar autentificat) |
+| `PUT /api/surprise/config` | `requireAuth` | Salvează modul, textele și cuvântul secret |
 | `POST /api/codes/:code/claim-click` | public | Marchează click-ul WhatsApp |
 | `GET /api/products` | public | Meniu |
-| `GET /api/codes` | `requireAuth` | Listă coduri pentru admin |
+| `GET /api/codes` | `requireAuth` | Listă coduri pentru admin (căutarea include `ref`) |
 | `POST /api/codes/:code/use` | `requireAuth` | Validează un cod |
 | `POST /api/login`, `/api/logout`, `GET /api/auth/status` | public | Sesiune admin (cookie `clemi_session`) |
 
 **Dacă modifici API-ul, schimbă atât `server.js` (local), cât și `functions/index.js` (producție).**
+Schema codurilor trebuie să rămână compatibilă: `prize_codes` are coloanele `ref` și `device_id`
+(migrare automată prin `ensureColumn`), Firestore primește câmpurile `ref` și `deviceId`.
 
 ## Firebase
 

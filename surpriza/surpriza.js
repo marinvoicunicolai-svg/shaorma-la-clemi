@@ -4,7 +4,103 @@
   var cfg = window.SITE_CONFIG || {};
   var STORAGE_KEY = "clemi-lang";
   var SLOT_STORAGE_KEY = "clemi_slot_daily_v2";
+  var OFFER_DAILY_KEY = "clemi_offer_daily_v2";
+  var DEVICE_ID_KEY = "clemi_device_id";
+  var REF_KEY = "clemi_ref_tag";
+  var QR_VALIDATION_BASE = "https://shaorma-la-clemi-ro-7aae1.web.app/admin/#codes?code=";
   var currentLang = "ro";
+  var offerInitialized = false;
+
+  function pad2(n) {
+    return n < 10 ? "0" + n : String(n);
+  }
+
+  function getTodayKey() {
+    var d = new Date();
+    return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+  }
+
+  function sanitizeRef(value) {
+    return String(value || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]/g, "")
+      .slice(0, 40);
+  }
+
+  function getDeviceId() {
+    try {
+      var id = localStorage.getItem(DEVICE_ID_KEY);
+      if (!id) {
+        id =
+          window.crypto && window.crypto.randomUUID
+            ? window.crypto.randomUUID()
+            : "dev-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+        localStorage.setItem(DEVICE_ID_KEY, id);
+      }
+      return id;
+    } catch (error) {
+      return "";
+    }
+  }
+
+  function getRef() {
+    var fromUrl = "";
+    try {
+      fromUrl = sanitizeRef(new URLSearchParams(window.location.search).get("ref"));
+    } catch (error) {
+      fromUrl = "";
+    }
+
+    if (fromUrl) {
+      try {
+        localStorage.setItem(REF_KEY, fromUrl);
+      } catch (error) {
+        // Ignore storage errors
+      }
+      return fromUrl;
+    }
+
+    try {
+      return sanitizeRef(localStorage.getItem(REF_KEY) || "");
+    } catch (error) {
+      return "";
+    }
+  }
+
+  function setBilingual(element, ro, en) {
+    if (!element) {
+      return;
+    }
+    element.setAttribute("data-ro", ro);
+    element.setAttribute("data-en", en);
+    element.textContent = currentLang === "en" ? en : ro;
+  }
+
+  function buildQr(boxEl, code) {
+    if (!boxEl) {
+      return false;
+    }
+    boxEl.innerHTML = "";
+
+    if (!window.QRCode || !code) {
+      return false;
+    }
+
+    try {
+      new window.QRCode(boxEl, {
+        text: QR_VALIDATION_BASE + encodeURIComponent(code),
+        width: 168,
+        height: 168,
+        colorDark: "#111111",
+        colorLight: "#ffffff",
+        correctLevel: window.QRCode.CorrectLevel.M
+      });
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
 
   function getStoredLang() {
     try {
@@ -92,15 +188,6 @@
     var MIN_SPIN_MS = 2050;
     var currentSpinData = null;
 
-    function pad2(n) {
-      return n < 10 ? "0" + n : String(n);
-    }
-
-    function getTodayKey() {
-      var d = new Date();
-      return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
-    }
-
     function persistSpin(data) {
       try {
         localStorage.setItem(SLOT_STORAGE_KEY, JSON.stringify(data));
@@ -169,35 +256,13 @@
       }
     }
 
-    var QR_VALIDATION_BASE = "https://shaorma-la-clemi-ro-7aae1.web.app/admin/#codes?code=";
-
     function renderValidationQr(code) {
       var qrEl = document.getElementById("slot-qr");
       var boxEl = document.getElementById("slot-qr-box");
       if (!qrEl || !boxEl) {
         return;
       }
-
-      boxEl.innerHTML = "";
-
-      if (!window.QRCode || !code) {
-        qrEl.hidden = true;
-        return;
-      }
-
-      try {
-        new window.QRCode(boxEl, {
-          text: QR_VALIDATION_BASE + encodeURIComponent(code),
-          width: 168,
-          height: 168,
-          colorDark: "#111111",
-          colorLight: "#ffffff",
-          correctLevel: window.QRCode.CorrectLevel.M
-        });
-        qrEl.hidden = false;
-      } catch (e) {
-        qrEl.hidden = true;
-      }
+      qrEl.hidden = !buildQr(boxEl, code);
     }
 
     function showResult(data) {
@@ -321,7 +386,11 @@
 
       var startedAt = Date.now();
 
-      fetch("/api/spin", { method: "POST", headers: { "Content-Type": "application/json" } })
+      fetch("/api/spin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ref: getRef(), deviceId: getDeviceId() })
+      })
         .then(function (res) {
           return res.text().then(function (text) {
             var data = null;
@@ -371,6 +440,244 @@
     });
   }
 
+  function showSlotMode() {
+    var slotMachine = document.getElementById("slot-machine");
+    var offerCard = document.getElementById("offer-card");
+    if (slotMachine) {
+      slotMachine.hidden = false;
+    }
+    if (offerCard) {
+      offerCard.hidden = true;
+    }
+
+    setBilingual(document.getElementById("surprise-eyebrow"), "Mini-joc", "Mini-game");
+    setBilingual(
+      document.getElementById("surprise-title"),
+      "Păcănelele lui Clemi — Câștigă la Shaorma!",
+      "Clemi's Slots — Win at Shaorma!"
+    );
+    setBilingual(
+      document.getElementById("surprise-sub"),
+      "Învârte o dată pe zi. Fiecare rotire îți aduce un premiu pe care îl revendici direct pe WhatsApp.",
+      "Spin once a day. Every spin wins a prize you can claim right away on WhatsApp."
+    );
+  }
+
+  function showOfferMode(offerCfg) {
+    var slotMachine = document.getElementById("slot-machine");
+    var offerCard = document.getElementById("offer-card");
+    if (slotMachine) {
+      slotMachine.hidden = true;
+    }
+    if (offerCard) {
+      offerCard.hidden = false;
+    }
+
+    var isFree = offerCfg.mode === "gratuit";
+    var emoji = document.querySelector("#offer-card .offer-emoji");
+    if (emoji) {
+      emoji.textContent = isFree ? "🎁" : "🏷";
+    }
+
+    setBilingual(document.getElementById("surprise-eyebrow"), "Oferta zilei", "Today's offer");
+    setBilingual(
+      document.getElementById("surprise-title"),
+      "Oferta Zilei — Shaorma La Clemi",
+      "Today's Offer — Shaorma La Clemi"
+    );
+    setBilingual(
+      document.getElementById("surprise-sub"),
+      "Revendică-ți codul unic și arată QR-ul la casă. Un cod pe zi, per dispozitiv.",
+      "Claim your unique code and show the QR at the counter. One code per day, per device."
+    );
+    setBilingual(
+      document.getElementById("offer-title"),
+      offerCfg.offerRo || (isFree ? "Ofertă gratuită!" : "Reducere specială!"),
+      offerCfg.offerEn || (isFree ? "Free offer!" : "Special discount!")
+    );
+
+    var secretWrap = document.getElementById("offer-secret-wrap");
+    if (secretWrap) {
+      secretWrap.hidden = !offerCfg.secretRequired;
+    }
+
+    setupOfferClaim();
+  }
+
+  function renderOfferResult(record) {
+    var claimBtn = document.getElementById("offer-claim-btn");
+    var resultEl = document.getElementById("offer-result");
+    var codeEl = document.getElementById("offer-code");
+    var qrEl = document.getElementById("offer-qr");
+    var boxEl = document.getElementById("offer-qr-box");
+    var noteEl = document.getElementById("offer-daily-note");
+    var secretWrap = document.getElementById("offer-secret-wrap");
+
+    if (!resultEl || !codeEl) {
+      return;
+    }
+
+    codeEl.textContent = record.code;
+    if (qrEl && boxEl) {
+      qrEl.hidden = !buildQr(boxEl, record.code);
+    }
+    if (noteEl) {
+      noteEl.textContent =
+        currentLang === "en"
+          ? "You already claimed today. Come back tomorrow for a new code!"
+          : "Ai revendicat deja azi. Revino mâine pentru un nou cod!";
+    }
+    if (claimBtn) {
+      claimBtn.hidden = true;
+    }
+    if (secretWrap) {
+      secretWrap.hidden = true;
+    }
+    resultEl.hidden = false;
+  }
+
+  function restoreOfferState() {
+    try {
+      var raw = localStorage.getItem(OFFER_DAILY_KEY);
+      if (!raw) {
+        return;
+      }
+      var saved = JSON.parse(raw);
+      if (saved && saved.dayKey === getTodayKey() && saved.code) {
+        renderOfferResult(saved);
+      }
+    } catch (e) {
+      // Ignore storage errors
+    }
+  }
+
+  function claimOffer() {
+    var claimBtn = document.getElementById("offer-claim-btn");
+    var errorEl = document.getElementById("offer-error");
+    var secretError = document.getElementById("offer-secret-error");
+    var secretInput = document.getElementById("offer-secret-input");
+
+    if (!claimBtn || claimBtn.disabled) {
+      return;
+    }
+
+    if (errorEl) {
+      errorEl.hidden = true;
+      errorEl.textContent = "";
+    }
+    if (secretError) {
+      secretError.hidden = true;
+      secretError.textContent = "";
+    }
+    claimBtn.disabled = true;
+
+    var payload = {
+      deviceId: getDeviceId(),
+      ref: getRef(),
+      secretWord: secretInput ? secretInput.value.trim() : ""
+    };
+
+    fetch("/api/surprise/claim", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    })
+      .then(function (res) {
+        return res.text().then(function (text) {
+          var data = null;
+          try {
+            data = text ? JSON.parse(text) : null;
+          } catch (e) {
+            data = null;
+          }
+          if (!res.ok || !data) {
+            var err = new Error((data && data.error) || "Serverul nu este disponibil.");
+            err.reason = data && data.reason;
+            throw err;
+          }
+          return data;
+        });
+      })
+      .then(function (data) {
+        var record = {
+          dayKey: getTodayKey(),
+          code: data.code,
+          prizeId: data.prizeId,
+          symbol: data.symbol,
+          prizeRo: data.prizeRo,
+          prizeEn: data.prizeEn,
+          createdAt: data.createdAt,
+          ref: data.ref || getRef()
+        };
+        try {
+          localStorage.setItem(OFFER_DAILY_KEY, JSON.stringify(record));
+        } catch (e) {
+          // Ignore storage errors
+        }
+        renderOfferResult(record);
+      })
+      .catch(function (err) {
+        claimBtn.disabled = false;
+        if (err && (err.reason === "secret-required" || err.reason === "secret-invalid")) {
+          if (secretError) {
+            secretError.textContent = err.message;
+            secretError.hidden = false;
+          }
+          if (secretInput) {
+            secretInput.focus();
+          }
+        } else if (errorEl) {
+          errorEl.textContent = err.message || "A apărut o eroare. Încearcă din nou.";
+          errorEl.hidden = false;
+        }
+      });
+  }
+
+  function setupOfferClaim() {
+    if (offerInitialized) {
+      restoreOfferState();
+      return;
+    }
+    offerInitialized = true;
+
+    var claimBtn = document.getElementById("offer-claim-btn");
+    var secretInput = document.getElementById("offer-secret-input");
+
+    if (claimBtn) {
+      claimBtn.addEventListener("click", claimOffer);
+    }
+    if (secretInput) {
+      secretInput.addEventListener("keydown", function (event) {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          claimOffer();
+        }
+      });
+    }
+
+    restoreOfferState();
+  }
+
+  function loadSurpriseMode() {
+    fetch("/api/surprise/config")
+      .then(function (res) {
+        if (!res.ok) {
+          throw new Error("HTTP " + res.status);
+        }
+        return res.json();
+      })
+      .then(function (data) {
+        if (data && data.mode && data.mode !== "joc") {
+          showOfferMode(data);
+        } else {
+          showSlotMode();
+        }
+      })
+      .catch(function () {
+        showSlotMode();
+      });
+  }
+
   function setupYear() {
     var year = String(new Date().getFullYear());
     document.querySelectorAll("[data-year]").forEach(function (element) {
@@ -384,5 +691,6 @@
     setupSlotMachine();
     setupYear();
     applyLanguage(currentLang);
+    loadSurpriseMode();
   });
 })();

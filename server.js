@@ -82,6 +82,113 @@ function ensureColumn(table, column, definition) {
 
 ensureColumn("prize_codes", "device", "TEXT");
 ensureColumn("prize_codes", "whatsapp_clicked_at", "TEXT");
+ensureColumn("prize_codes", "ref", "TEXT");
+ensureColumn("prize_codes", "device_id", "TEXT");
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS surprise_config (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    mode TEXT NOT NULL DEFAULT 'joc',
+    offer_ro TEXT NOT NULL DEFAULT '',
+    offer_en TEXT NOT NULL DEFAULT '',
+    secret_word TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT ''
+  );
+`);
+
+const SURPRISE_MODES = ["joc", "gratuit", "reducere"];
+const OFFER_PRIZE_IDS = ["gratuit", "reducere"];
+
+function sanitizeRef(value) {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, "")
+    .slice(0, 40);
+}
+
+function sanitizeDeviceId(value) {
+  return String(value || "")
+    .trim()
+    .replace(/[^A-Za-z0-9_-]/g, "")
+    .slice(0, 64);
+}
+
+function cleanOfferText(value) {
+  return String(value || "").trim().slice(0, 200);
+}
+
+function getSurpriseConfig() {
+  const row = db.prepare("SELECT * FROM surprise_config WHERE id = 1").get();
+  if (!row) {
+    return { mode: "joc", offerRo: "", offerEn: "", secretWord: "", updatedAt: "" };
+  }
+  return {
+    mode: SURPRISE_MODES.indexOf(row.mode) !== -1 ? row.mode : "joc",
+    offerRo: row.offer_ro || "",
+    offerEn: row.offer_en || "",
+    secretWord: row.secret_word || "",
+    updatedAt: row.updated_at || ""
+  };
+}
+
+function saveSurpriseConfig(cfg) {
+  const now = new Date().toISOString();
+  db.prepare(
+    "INSERT INTO surprise_config (id, mode, offer_ro, offer_en, secret_word, updated_at) VALUES (1, ?, ?, ?, ?, ?) " +
+      "ON CONFLICT(id) DO UPDATE SET mode = excluded.mode, offer_ro = excluded.offer_ro, offer_en = excluded.offer_en, " +
+      "secret_word = excluded.secret_word, updated_at = excluded.updated_at"
+  ).run(cfg.mode, cfg.offerRo, cfg.offerEn, cfg.secretWord, now);
+  return now;
+}
+
+function offerPrize(cfg) {
+  if (cfg.mode === "gratuit") {
+    return {
+      id: "gratuit",
+      codeTag: "GRATIS",
+      symbol: "🎁",
+      ro: cfg.offerRo || "Ofertă gratuită Shaorma La Clemi!",
+      en: cfg.offerEn || "Free Shaorma La Clemi offer!"
+    };
+  }
+  return {
+    id: "reducere",
+    codeTag: "REDUCERE",
+    symbol: "🏷",
+    ro: cfg.offerRo || "Reducere Shaorma La Clemi!",
+    en: cfg.offerEn || "Shaorma La Clemi discount!"
+  };
+}
+
+function findExistingOfferCode(deviceId, ip) {
+  const day = new Date().toISOString().slice(0, 10);
+  const inOfferMode =
+    "prize_id IN ('" + OFFER_PRIZE_IDS.join("','") + "')";
+  if (deviceId) {
+    return (
+      db
+        .prepare(
+          "SELECT * FROM prize_codes WHERE device_id = ? AND " +
+            inOfferMode +
+            " AND substr(created_at, 1, 10) = ? ORDER BY created_at DESC LIMIT 1"
+        )
+        .get(deviceId, day) || null
+    );
+  }
+  if (ip) {
+    return (
+      db
+        .prepare(
+          "SELECT * FROM prize_codes WHERE client_ip = ? AND " +
+            inOfferMode +
+            " AND substr(created_at, 1, 10) = ? ORDER BY created_at DESC LIMIT 1"
+        )
+        .get(ip, day) || null
+    );
+  }
+  return null;
+}
 
 const PRIZES = [
   {
@@ -124,7 +231,7 @@ function pickWeightedPrize() {
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const insertCode = db.prepare(
-  "INSERT INTO prize_codes (code, prize_id, symbol, prize_ro, prize_en, created_at, client_ip, device) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+  "INSERT INTO prize_codes (code, prize_id, symbol, prize_ro, prize_en, created_at, client_ip, device, ref, device_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
 );
 const findCode = db.prepare("SELECT 1 FROM prize_codes WHERE code = ?");
 
@@ -331,6 +438,33 @@ app.put("/api/products", requireAuth, (req, res) => {
   }
 });
 
+// Configuratia paginii /surpriza/ (mod: joc | gratuit | reducere).
+app.get("/api/surprise/config", (req, res) => {
+  const cfg = getSurpriseConfig();
+  const token = getSessionToken(req);
+  const authenticated = Boolean(token && sessions.has(token));
+  res.json({
+    mode: cfg.mode,
+    offerRo: cfg.offerRo,
+    offerEn: cfg.offerEn,
+    secretRequired: Boolean(cfg.secretWord),
+    secretWord: authenticated ? cfg.secretWord : null,
+    updatedAt: cfg.updatedAt || null
+  });
+});
+
+app.put("/api/surprise/config", requireAuth, (req, res) => {
+  const body = req.body || {};
+  const mode = SURPRISE_MODES.indexOf(body.mode) !== -1 ? body.mode : "joc";
+  const savedAt = saveSurpriseConfig({
+    mode,
+    offerRo: cleanOfferText(body.offerRo),
+    offerEn: cleanOfferText(body.offerEn),
+    secretWord: String(body.secretWord || "").trim().slice(0, 60)
+  });
+  res.json({ ok: true, updatedAt: savedAt });
+});
+
 app.post("/api/upload", requireAuth, upload.single("image"), (req, res) => {
   if (!req.file) {
     return res.status(400).json({ error: "Nicio imagine selectată." });
@@ -345,13 +479,16 @@ app.post("/api/spin", (req, res) => {
     return res.status(429).json({ error: "Prea multe rotiri. Încearcă din nou mai târziu." });
   }
 
+  const body = req.body || {};
+  const ref = sanitizeRef(body.ref);
+  const deviceId = sanitizeDeviceId(body.deviceId);
   const prize = pickWeightedPrize();
   const createdAt = new Date().toISOString();
   const code = generateUniqueCode(prize.codeTag);
   const device = describeDevice(req.headers["user-agent"]);
 
   try {
-    insertCode.run(code, prize.id, prize.symbol, prize.ro, prize.en, createdAt, ip, device);
+    insertCode.run(code, prize.id, prize.symbol, prize.ro, prize.en, createdAt, ip, device, ref, deviceId);
   } catch (err) {
     return res.status(500).json({ error: "Nu am putut salva codul câștigat." });
   }
@@ -364,7 +501,75 @@ app.post("/api/spin", (req, res) => {
     prizeRo: prize.ro,
     prizeEn: prize.en,
     createdAt,
-    device
+    device,
+    ref
+  });
+});
+
+// Revendicare cod pentru ofertele /surpriza/ (mod gratuit | reducere).
+app.post("/api/surprise/claim", (req, res) => {
+  const cfg = getSurpriseConfig();
+  if (cfg.mode === "joc") {
+    return res.status(400).json({ error: "Modul activ este jocul. Folosește rotirea." });
+  }
+
+  const body = req.body || {};
+  const ref = sanitizeRef(body.ref);
+  const deviceId = sanitizeDeviceId(body.deviceId);
+  const givenSecret = String(body.secretWord || "").trim();
+  const ip = getClientIp(req);
+
+  if (cfg.secretWord) {
+    if (!givenSecret) {
+      return res
+        .status(403)
+        .json({ error: "Introdu cuvântul secret pentru a revendica oferta.", reason: "secret-required" });
+    }
+    if (givenSecret.toLowerCase() !== cfg.secretWord.toLowerCase()) {
+      return res
+        .status(403)
+        .json({ error: "Cuvântul secret este incorect.", reason: "secret-invalid" });
+    }
+  }
+
+  const existing = findExistingOfferCode(deviceId, ip);
+  if (existing) {
+    return res.json({
+      ok: true,
+      alreadyClaimed: true,
+      code: existing.code,
+      prizeId: existing.prize_id,
+      symbol: existing.symbol,
+      prizeRo: existing.prize_ro,
+      prizeEn: existing.prize_en,
+      createdAt: existing.created_at,
+      device: existing.device || null,
+      ref: existing.ref || null
+    });
+  }
+
+  const prize = offerPrize(cfg);
+  const createdAt = new Date().toISOString();
+  const code = generateUniqueCode(prize.codeTag);
+  const device = describeDevice(req.headers["user-agent"]);
+
+  try {
+    insertCode.run(code, prize.id, prize.symbol, prize.ro, prize.en, createdAt, ip, device, ref, deviceId);
+  } catch (err) {
+    return res.status(500).json({ error: "Nu am putut salva codul ofertei." });
+  }
+
+  res.json({
+    ok: true,
+    alreadyClaimed: false,
+    code,
+    prizeId: prize.id,
+    symbol: prize.symbol,
+    prizeRo: prize.ro,
+    prizeEn: prize.en,
+    createdAt,
+    device,
+    ref
   });
 });
 
@@ -402,9 +607,9 @@ app.get("/api/codes", requireAuth, (req, res) => {
     where.push("used = 0");
   }
   if (q) {
-    where.push("(code LIKE ? OR prize_ro LIKE ? OR prize_en LIKE ? OR used_by LIKE ? OR device LIKE ?)");
+    where.push("(code LIKE ? OR prize_ro LIKE ? OR prize_en LIKE ? OR used_by LIKE ? OR device LIKE ? OR ref LIKE ?)");
     const like = "%" + q + "%";
-    params.push(like, like, like, like, like);
+    params.push(like, like, like, like, like, like);
   }
   const whereSql = where.length ? " WHERE " + where.join(" AND ") : "";
 
@@ -432,6 +637,7 @@ app.get("/api/codes", requireAuth, (req, res) => {
         prizeEn: row.prize_en,
         createdAt: row.created_at,
         device: row.device || null,
+        ref: row.ref || null,
         whatsappClickedAt: row.whatsapp_clicked_at || null,
         used: Boolean(row.used),
         usedAt: row.used_at,
