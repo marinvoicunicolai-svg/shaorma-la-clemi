@@ -143,21 +143,12 @@ function saveSurpriseConfig(cfg) {
 }
 
 function offerPrize(cfg) {
-  if (cfg.mode === "gratuit") {
-    return {
-      id: "gratuit",
-      codeTag: "GRATIS",
-      symbol: "🎁",
-      ro: cfg.offerRo || "Ofertă gratuită Shaorma La Clemi!",
-      en: cfg.offerEn || "Free Shaorma La Clemi offer!"
-    };
-  }
   return {
-    id: "reducere",
-    codeTag: "REDUCERE",
-    symbol: "🏷",
-    ro: cfg.offerRo || "Reducere Shaorma La Clemi!",
-    en: cfg.offerEn || "Shaorma La Clemi discount!"
+    id: "gratuit",
+    codeTag: "GRATIS",
+    symbol: "🎁",
+    ro: cfg.offerRo || "Ofertă gratuită Shaorma La Clemi!",
+    en: cfg.offerEn || "Free Shaorma La Clemi offer!"
   };
 }
 
@@ -506,11 +497,16 @@ app.post("/api/spin", (req, res) => {
   });
 });
 
-// Revendicare cod pentru ofertele /surpriza/ (mod gratuit | reducere).
+// Revendicare cod pentru ofertele /surpriza/ (doar modul gratuit).
 app.post("/api/surprise/claim", (req, res) => {
   const cfg = getSurpriseConfig();
-  if (cfg.mode === "joc") {
-    return res.status(400).json({ error: "Modul activ este jocul. Folosește rotirea." });
+  if (cfg.mode !== "gratuit") {
+    const claimErrors = {
+      joc: "Modul activ este jocul. Folosește rotirea.",
+      reducere:
+        "Modul activ este reducerea. Nu se generează cod: profită direct de ofertă."
+    };
+    return res.status(400).json({ error: claimErrors[cfg.mode] || claimErrors.joc });
   }
 
   const body = req.body || {};

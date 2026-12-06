@@ -190,21 +190,12 @@ function normalizeSurpriseConfig(data) {
 }
 
 function offerPrize(cfg) {
-  if (cfg.mode === "gratuit") {
-    return {
-      id: "gratuit",
-      codeTag: "GRATIS",
-      symbol: "🎁",
-      ro: cfg.offerRo || "Ofertă gratuită Shaorma La Clemi!",
-      en: cfg.offerEn || "Free Shaorma La Clemi offer!"
-    };
-  }
   return {
-    id: "reducere",
-    codeTag: "REDUCERE",
-    symbol: "🏷",
-    ro: cfg.offerRo || "Reducere Shaorma La Clemi!",
-    en: cfg.offerEn || "Shaorma La Clemi discount!"
+    id: "gratuit",
+    codeTag: "GRATIS",
+    symbol: "🎁",
+    ro: cfg.offerRo || "Ofertă gratuită Shaorma La Clemi!",
+    en: cfg.offerEn || "Free Shaorma La Clemi offer!"
   };
 }
 
@@ -642,8 +633,13 @@ app.post("/api/surprise/claim", async function (req, res) {
     return res.status(500).json({ error: "Nu am putut citi configurația surprizei." });
   }
 
-  if (cfg.mode === "joc") {
-    return res.status(400).json({ error: "Modul activ este jocul. Folosește rotirea." });
+  if (cfg.mode !== "gratuit") {
+    const claimErrors = {
+      joc: "Modul activ este jocul. Folosește rotirea.",
+      reducere:
+        "Modul activ este reducerea. Nu se generează cod: profită direct de ofertă."
+    };
+    return res.status(400).json({ error: claimErrors[cfg.mode] || claimErrors.joc });
   }
 
   if (cfg.secretWord) {

@@ -31,6 +31,9 @@
   var surpriseSecret = document.getElementById("surprise-secret");
   var offerFields = document.getElementById("offer-fields");
   var surpriseSavedAt = document.getElementById("surprise-saved-at");
+  var surpriseSecretField = document.getElementById("surprise-secret-field");
+  var surpriseSecretHint = document.getElementById("surprise-secret-hint");
+  var reducereNote = document.getElementById("reducere-note");
   var codesList = document.getElementById("codes-list");
   var codesStats = document.getElementById("codes-stats");
   var codesSearch = document.getElementById("codes-search");
@@ -434,8 +437,19 @@
   }
 
   function toggleOfferFields() {
-    if (!offerFields) return;
-    offerFields.hidden = currentSurpriseMode() === "joc";
+    var mode = currentSurpriseMode();
+    if (offerFields) {
+      offerFields.hidden = mode === "joc";
+    }
+    if (surpriseSecretField) {
+      surpriseSecretField.hidden = mode !== "gratuit";
+    }
+    if (surpriseSecretHint) {
+      surpriseSecretHint.hidden = mode !== "gratuit";
+    }
+    if (reducereNote) {
+      reducereNote.hidden = mode !== "reducere";
+    }
   }
 
   function loadSurpriseConfig() {

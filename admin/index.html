@@ -113,9 +113,14 @@
             <label class="mode-option">
               <input type="radio" name="surprise-mode" value="reducere" id="mode-reducere">
               <span class="mode-title">Reducere</span>
-              <span class="mode-desc">Reducere procentuală, cu cod și QR.</span>
+              <span class="mode-desc">Reducere procentuală, afișată direct. Fără cod și QR.</span>
             </label>
           </div>
+
+          <p id="reducere-note" class="muted small" hidden>
+            Modul „Reducere” afișează direct oferta pe <code>/surpriza/</code>, cu buton spre meniu.
+            Nu se generează cod unic, nu există QR și nu se aplică limita de o accesare pe zi.
+          </p>
 
           <div id="offer-fields" class="offer-fields" hidden>
             <div class="grid-2">
@@ -130,13 +135,13 @@
             </div>
           </div>
 
-          <label class="field">
+          <label class="field" id="surprise-secret-field">
             <span>Cuvânt secret TikTok (opțional)</span>
             <input type="text" id="surprise-secret" placeholder="ex: shaorma — lasă gol dacă nu vrei verificare">
           </label>
-          <p class="muted small">
+          <p class="muted small" id="surprise-secret-hint">
             Dacă este completat, clientul trebuie să introducă exact acest cuvânt pe
-            <code>/surpriza/</code> pentru a revendica oferta gratuită sau reducerea.
+            <code>/surpriza/</code> pentru a revendica oferta gratuită. Se aplică doar modului „Ofertă gratuită”.
           </p>
 
           <p id="surprise-saved-at" class="muted small">Nicio salvare încă.</p>

@@ -485,11 +485,21 @@
       "Oferta Zilei — Shaorma La Clemi",
       "Today's Offer — Shaorma La Clemi"
     );
-    setBilingual(
-      document.getElementById("surprise-sub"),
-      "Revendică-ți codul unic și arată QR-ul la casă. Un cod pe zi, per dispozitiv.",
-      "Claim your unique code and show the QR at the counter. One code per day, per device."
-    );
+
+    if (isFree) {
+      setBilingual(
+        document.getElementById("surprise-sub"),
+        "Revendică-ți codul unic și arată QR-ul la casă. Un cod pe zi, per dispozitiv.",
+        "Claim your unique code and show the QR at the counter. One code per day, per device."
+      );
+    } else {
+      setBilingual(
+        document.getElementById("surprise-sub"),
+        "Profită de reducerea zilei. Arată oferta la casă.",
+        "Enjoy today's discount. Show the offer at the counter."
+      );
+    }
+
     setBilingual(
       document.getElementById("offer-title"),
       offerCfg.offerRo || (isFree ? "Ofertă gratuită!" : "Reducere specială!"),
@@ -497,11 +507,41 @@
     );
 
     var secretWrap = document.getElementById("offer-secret-wrap");
-    if (secretWrap) {
-      secretWrap.hidden = !offerCfg.secretRequired;
+    var claimBtn = document.getElementById("offer-claim-btn");
+    var menuBtn = document.getElementById("offer-menu-btn");
+    var resultEl = document.getElementById("offer-result");
+    var errorEl = document.getElementById("offer-error");
+
+    if (resultEl) {
+      resultEl.hidden = true;
+    }
+    if (errorEl) {
+      errorEl.hidden = true;
     }
 
-    setupOfferClaim();
+    if (isFree) {
+      if (menuBtn) {
+        menuBtn.hidden = true;
+      }
+      if (claimBtn) {
+        claimBtn.hidden = false;
+      }
+      if (secretWrap) {
+        secretWrap.hidden = !offerCfg.secretRequired;
+      }
+      setupOfferClaim();
+      return;
+    }
+
+    if (claimBtn) {
+      claimBtn.hidden = true;
+    }
+    if (secretWrap) {
+      secretWrap.hidden = true;
+    }
+    if (menuBtn) {
+      menuBtn.hidden = false;
+    }
   }
 
   function renderOfferResult(record) {
