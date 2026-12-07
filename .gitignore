@@ -73,3 +73,9 @@ data/
 
 # dataconnect generated files
 .dataconnect
+
+# Playwright MCP test artifacts
+.playwright-mcp/
+
+# Local tool config
+opencode.json
