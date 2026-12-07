@@ -174,8 +174,70 @@ function sanitizeDeviceId(value) {
     .slice(0, 64);
 }
 
+function sanitizeOfferStyle(css) {
+  const allowed = {
+    color: /^#(e6392f|ffc93c|ffffff|111111)$/i,
+    "font-size": /^(1\.4em|1\.9em)$/,
+    "text-align": /^(left|center)$/,
+    "font-weight": /^(bold|700)$/,
+    "font-style": /^italic$/,
+    "text-decoration": /^underline$/
+  };
+  const keep = [];
+  const re = /([a-z-]+)\s*:\s*([^;]+)/gi;
+  let m;
+  while ((m = re.exec(String(css || "")))) {
+    const prop = m[1].toLowerCase();
+    const val = m[2].trim();
+    if (allowed[prop] && allowed[prop].test(val)) {
+      keep.push(prop + ":" + val);
+    }
+  }
+  return keep.join(";");
+}
+
 function cleanOfferText(value) {
-  return String(value || "").trim().slice(0, 200);
+  let s = String(value || "");
+  s = s.replace(/<\s*(script|style|iframe|object|embed|link|meta)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, "");
+  s = s.replace(/<\s*\/?\s*(script|style|iframe|object|embed|link|meta)[^>]*>/gi, "");
+  s = s.replace(/<!--[\s\S]*?-->/g, "");
+  s = s.replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+  s = s.replace(/(?:href|src|xlink:href)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+  s = s.replace(
+    /<\s*(\/?)\s*([a-z0-9]+)((?:[^>"']|"[^"]*"|'[^']*')*)>/gi,
+    (match, slash, tag, attrs) => {
+      const name = String(tag || "").toLowerCase();
+      if (!/^(b|strong|i|em|u|br|span|div|p)$/.test(name)) {
+        return "";
+      }
+      if (slash) {
+        return "</" + name + ">";
+      }
+      if (name === "br") {
+        return "<br>";
+      }
+      const styles = [];
+      const sm = String(attrs || "").match(/style\s*=\s*("([^"]*)"|'([^']*)')/i);
+      if (sm) {
+        const cleaned = sanitizeOfferStyle(sm[2] || sm[3] || "");
+        if (cleaned) {
+          styles.push(cleaned);
+        }
+      }
+      const am = String(attrs || "").match(/\salign\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+))/i);
+      if (am) {
+        const a = String(am[2] || am[3] || am[4] || "").toLowerCase();
+        if (a === "left" || a === "center") {
+          styles.push("text-align:" + a);
+        }
+      }
+      if (styles.length) {
+        return "<" + name + ' style="' + styles.join(";") + '">';
+      }
+      return "<" + name + ">";
+    }
+  );
+  return s.trim().slice(0, 4000);
 }
 
 function normalizeSurpriseConfig(data) {

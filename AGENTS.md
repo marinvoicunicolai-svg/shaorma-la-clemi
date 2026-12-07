@@ -68,7 +68,9 @@ La încărcare, `loadSurpriseMode()` cere configul și afișează un singur mod:
 | `gratuit` | Card festiv + buton „Revendică codul / Claim code" + cod unic + QR |
 | `reducere` | Card festiv cu textul reducerii + buton „Vezi meniul / View menu" spre `/`; **fără** cod, **fără** QR, **fără** limită zilnică |
 
-- Textele ofertei sunt bilingve (`offerRo` / `offerEn`) și se injectează cu `setBilingual()` pe `#offer-title`.
+- Textele ofertei sunt bilingve (`offerRo` / `offerEn`) și se injectează pe `#offer-title` cu
+  `setBilingual(..., asHtml=true)` → `innerHTML` + `sanitizeOfferHtml()` (whitelist tags/styles).
+  Elementul primește `data-html="1"`; `applyLanguage()` ramână pe `textContent` fără acest atribut.
 - `#surprise-sub` (subtitlul secțiunii) se schimbă după mod; `#offer-sub` (din card) e afișat **doar în `gratuit`**.
 - Cuvântul secret (`#offer-secret-wrap`) și generarea codului există **doar în `gratuit`**.
   Dacă adminul l-a setat, serverul **refuză** revendicarea fără el
@@ -83,6 +85,24 @@ La încărcare, `loadSurpriseMode()` cere configul și afișează un singur mod:
 - `[hidden] { display: none !important; }` în `styles.css` — **obligatoriu**. `.btn` și `.offer-secret`
   setează `display`, deci fără regula asta atributul `hidden` e ignorat de browser și elementele
   rămân vizibile. (`admin.css` are deja aceeași regulă.)
+
+
+### Editor rich text pentru descrierea ofertei (admin)
+
+- Câmpurile `Descriere ofertă (RO)/(EN)` sunt **contenteditable** (`.rt-area`), nu `<input>`.
+- Toolbar (`.rt-toolbar`): Bold/Italic/Underline (`execCommand`), culori
+  `#e6392f` / `#ffc93c` / `#ffffff` / `#111111` (wrap `<span style="color:...">`),
+  mărimi Normal / Mare (`1.4em`) / Titlu (`1.9em`), aliniere stânga/centru
+  (`area.style.textAlign` → la save se salvează wrapper `<div style="text-align:...">`).
+- Enter → `insertLineBreak` (`<br>` plat); paste → text/plain cu `<br>`.
+- `mousedown` pe toolbar → `preventDefault` (nu se pierde selecția).
+- Sanitizer **identic** în `admin/admin.js` și `surpriza/surpriza.js`:
+  tags `b,strong,i,em,u,br,span,div,p`; style doar color/font-size/text-align/
+  font-weight/font-style/text-decoration din whitelist; unwrap restul; `align` → `text-align`.
+- Server: `cleanOfferText()` în `server.js` **și** `functions/index.js` (regex echivalent) →
+  max **4000** caractere. `prizeRo` din coduri se afișează în admin cu `stripHtml()`.
+- Preview (`.rt-preview`) sub fiecare editor — arată cardul dark similar cu `/surpriza/`.
+- `sw.js`: `CACHE_NAME` **`clemi-static-v3`**; `admin/sw.js`: **`clemi-admin-v2`** (SHELL → `manifest-admin.json`).
 
 
 ### Urmărire sursă `?ref=`
@@ -160,7 +180,7 @@ Schema codurilor trebuie să rămână compatibilă: `prize_codes` are coloanele
 | Service worker | `sw.js` (rădăcină) | `admin/sw.js` |
 | Nume | „Shaorma La Clemi" / „La Clemi" | „Admin La Clemi" / „Admin Clemi" |
 | `start_url` / `scope` | `/` | `/admin/` (scope `/admin/`) |
-| Cache | `clemi-static-v2` | `clemi-admin-v1` |
+| Cache | `clemi-static-v3` | `clemi-admin-v2` |
 | Legare | `index.html`: `<link rel="manifest">` + `<script>` cu `navigator.serviceWorker.register("/sw.js")` | `admin/index.html`: idem cu `/admin/manifest.json` și `/admin/sw.js` |
 
 Detalii importante:
@@ -173,7 +193,7 @@ Detalii importante:
 - **HTML**: rețea-întâi cu fallback la cache (offline). **CSS/JS/imagini**: cache-first.
 - **`cache.addAll` e înlocuit cu `cache.add(...).catch()`** per URL — un singur URL lipsă nu strică instalarea.
 - **La orice modificare a fișierelor statice (`styles.css`, `app.js`, `admin.js`, `*.css`, `*.js`),
-  mărește `CACHE_NAME`** (acum `clemi-static-v2` → `-v3`, respectiv `clemi-admin-v1`), altfel utilizatorii
+  mărește `CACHE_NAME`** (acum `clemi-static-v3` / `clemi-admin-v2`), altfel utilizatorii
   vechi primesc din cache varianta veche. `skipWaiting()` + `clients.claim()` fac schimbul imediat.
 - **Iconițe**: `icon-192.png` / `icon-512.png` generate din `assets/logo.jpeg` — decupaj pătrat 500×500
   centrat pe marcajul shaormăi (centru `777, 345`), fără textul „SHAORMA". Regenerate cu PowerShell +
@@ -210,7 +230,7 @@ Sursa adevărului pentru datele de contact este **`site-config.js`** (`window.SI
   „Bloc interactiv Google Maps", „Aici pot fi adăugate pictogramele oficiale ANPC (SAL / SOL)".
 - Corectură typo: „Totul proaspăt, zilnic" (era „proaspat ,").
 - `legal.html` repetă adresa/programul în 3 locuri — ține-le în sincron cu `site-config.js`.
-- `sw.js`: `CACHE_NAME` **`clemi-static-v2`** (mărit la Etapa 4).
+- `sw.js`: `CACHE_NAME` **`clemi-static-v3`** (mărit la Etapa 4 + editor ofertă).
 
 
 ## Limba (RO/EN)

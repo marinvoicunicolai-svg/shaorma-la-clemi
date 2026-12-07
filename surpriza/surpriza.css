@@ -74,10 +74,21 @@
 .offer-title {
   margin-top: 14px;
   font-size: clamp(1.45rem, 5.4vw, 2.1rem);
-  line-height: 1.1;
+  line-height: 1.2;
   letter-spacing: -0.02em;
-  font-weight: 900;
+  font-weight: 700;
   color: var(--gold);
+  overflow-wrap: anywhere;
+}
+
+.offer-title b,
+.offer-title strong {
+  font-weight: 900;
+}
+
+.offer-title div,
+.offer-title p {
+  margin: 0;
 }
 
 .offer-sub {

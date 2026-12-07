@@ -1,11 +1,11 @@
-var CACHE_NAME = "clemi-admin-v1";
+var CACHE_NAME = "clemi-admin-v2";
 
 var SHELL = [
   "/admin/",
   "/admin/index.html",
   "/admin/admin.css",
   "/admin/admin.js",
-  "/admin/manifest.json",
+  "/admin/manifest-admin.json",
   "/icon-192.png",
   "/icon-512.png"
 ];

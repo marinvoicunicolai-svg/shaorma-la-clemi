@@ -26,8 +26,6 @@
   var menuPanel = document.getElementById("menu-panel");
   var codesPanel = document.getElementById("codes-panel");
   var surprisePanel = document.getElementById("surprise-panel");
-  var surpriseOfferRo = document.getElementById("surprise-offer-ro");
-  var surpriseOfferEn = document.getElementById("surprise-offer-en");
   var surpriseSecret = document.getElementById("surprise-secret");
   var offerFields = document.getElementById("offer-fields");
   var surpriseSavedAt = document.getElementById("surprise-saved-at");
@@ -68,6 +66,329 @@
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
   }
+
+  var OFFER_ALLOWED_TAGS = {
+    B: 1, STRONG: 1, I: 1, EM: 1, U: 1, BR: 1, SPAN: 1, DIV: 1, P: 1
+  };
+
+  function normalizeCssColor(v) {
+    var s = String(v || "").trim().toLowerCase();
+    var m = s.match(/^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/);
+    if (m) {
+      return (
+        "#" +
+        [m[1], m[2], m[3]]
+          .map(function (n) {
+            var h = parseInt(n, 10).toString(16);
+            return h.length === 1 ? "0" + h : h;
+          })
+          .join("")
+      );
+    }
+    return s;
+  }
+
+  function offerStyleAllowed(prop, value) {
+    var v = normalizeCssColor(value);
+    if (prop === "color") return /^#(e6392f|ffc93c|ffffff|111111)$/.test(v);
+    if (prop === "font-size") return v === "1.4em" || v === "1.9em";
+    if (prop === "text-align") return v === "left" || v === "center";
+    if (prop === "font-weight") return v === "bold" || v === "700";
+    if (prop === "font-style") return v === "italic";
+    if (prop === "text-decoration") return v === "underline";
+    return false;
+  }
+
+  function filterOfferStyle(el) {
+    if (el.hasAttribute("style")) {
+      var style = el.style;
+      var keep = [];
+      var props = ["color", "font-size", "text-align", "font-weight", "font-style", "text-decoration"];
+      for (var i = 0; i < props.length; i++) {
+        var prop = props[i];
+        var val = style.getPropertyValue(prop);
+        if (val && offerStyleAllowed(prop, val)) {
+          if (prop === "color") {
+            keep.push(prop + ": " + normalizeCssColor(val));
+          } else {
+            keep.push(prop + ": " + val.trim());
+          }
+        }
+      }
+      if (keep.length) {
+        el.setAttribute("style", keep.join("; "));
+      } else {
+        el.removeAttribute("style");
+      }
+    }
+    if (el.hasAttribute("align")) {
+      var a = String(el.getAttribute("align") || "").toLowerCase();
+      if (a === "left" || a === "center") {
+        var prev = el.getAttribute("style");
+        el.setAttribute("style", (prev ? prev + "; " : "") + "text-align: " + a);
+      }
+      el.removeAttribute("align");
+    }
+    var attrs = Array.prototype.slice.call(el.attributes);
+    for (var j = 0; j < attrs.length; j++) {
+      if (attrs[j].name !== "style") {
+        el.removeAttribute(attrs[j].name);
+      }
+    }
+  }
+
+  function sanitizeOfferHtml(html) {
+    var box = document.createElement("div");
+    box.innerHTML = String(html == null ? "" : html);
+
+    function walk(node) {
+      var child = node.firstChild;
+      while (child) {
+        var next = child.nextSibling;
+        if (child.nodeType === 1) {
+          walk(child);
+          if (child.parentNode && child !== box) {
+            var tag = child.tagName;
+            if (tag === "SCRIPT" || tag === "STYLE" || !OFFER_ALLOWED_TAGS[tag]) {
+              if (tag === "SCRIPT" || tag === "STYLE") {
+                child.parentNode.removeChild(child);
+              } else {
+                var parent = child.parentNode;
+                while (child.firstChild) {
+                  parent.insertBefore(child.firstChild, child);
+                }
+                parent.removeChild(child);
+              }
+            } else {
+              filterOfferStyle(child);
+            }
+          }
+        } else if (child.nodeType !== 3) {
+          if (child.parentNode) {
+            child.parentNode.removeChild(child);
+          }
+        }
+        child = next;
+      }
+    }
+
+    walk(box);
+    return box.innerHTML;
+  }
+
+  function stripHtml(html) {
+    var tmp = document.createElement("div");
+    tmp.innerHTML = String(html == null ? "" : html);
+    var brs = tmp.getElementsByTagName("br");
+    for (var i = brs.length - 1; i >= 0; i--) {
+      brs[i].parentNode.replaceChild(document.createTextNode("\n"), brs[i]);
+    }
+    return (tmp.textContent || tmp.innerText || "").replace(/[ \t]+/g, " ").replace(/\n{2,}/g, "\n").trim();
+  }
+
+  function initRtEditor(area) {
+    if (!area) {
+      return null;
+    }
+    var root = area.closest(".rt-editor") || area.parentNode;
+    var toolbar = root ? root.querySelector(".rt-toolbar") : null;
+    var preview = root ? root.querySelector("[data-preview]") : null;
+
+    function getAlign() {
+      var a = area.style.textAlign;
+      return a === "center" || a === "left" ? a : "";
+    }
+
+    function setEmptyClass() {
+      var bare = area.innerHTML.replace(/<br\s*\/?>/i, "").replace(/&nbsp;/g, "").trim();
+      area.classList.toggle("is-empty", bare === "");
+    }
+
+    function updatePreview() {
+      setEmptyClass();
+      if (!preview) {
+        return;
+      }
+      preview.innerHTML = sanitizeOfferHtml(area.innerHTML);
+      preview.style.textAlign = getAlign();
+      preview.hidden = area.classList.contains("is-empty");
+    }
+
+    var editor = {
+      area: area,
+      getContent: function () {
+        var inner = sanitizeOfferHtml(area.innerHTML);
+        var align = getAlign();
+        if (align) {
+          return '<div style="text-align: ' + align + '">' + inner + "</div>";
+        }
+        return inner;
+      },
+      setContent: function (html) {
+        var raw = String(html == null ? "" : html);
+        var align = "";
+        var probe = document.createElement("div");
+        probe.innerHTML = raw;
+        if (
+          probe.childNodes.length === 1 &&
+          probe.firstElementChild &&
+          probe.firstElementChild.tagName === "DIV" &&
+          probe.firstElementChild.style.textAlign
+        ) {
+          var ta = probe.firstElementChild.style.textAlign;
+          if (ta === "center" || ta === "left") {
+            align = ta;
+            raw = probe.firstElementChild.innerHTML;
+          }
+        }
+        area.innerHTML = sanitizeOfferHtml(raw);
+        area.style.textAlign = align;
+        updatePreview();
+      },
+      updatePreview: updatePreview
+    };
+
+    if (toolbar) {
+      toolbar.addEventListener("mousedown", function (e) {
+        if (e.target && e.target.closest && e.target.closest("button")) {
+          e.preventDefault();
+        }
+      });
+      toolbar.addEventListener("click", function (e) {
+        var btn = e.target && e.target.closest ? e.target.closest("button[data-cmd]") : null;
+        if (!btn) {
+          return;
+        }
+        applyRtCommand(editor, btn.getAttribute("data-cmd"), btn.getAttribute("data-val"));
+      });
+    }
+
+    area.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        document.execCommand("insertLineBreak");
+        updatePreview();
+      }
+    });
+
+    area.addEventListener("input", updatePreview);
+
+    area.addEventListener("paste", function (e) {
+      e.preventDefault();
+      var dt = e.clipboardData || window.clipboardData;
+      var text = dt ? dt.getData("text/plain") : "";
+      var lines = String(text || "").split(/\r?\n/);
+      var html = lines.map(escapeHtml).join("<br>");
+      document.execCommand("insertHTML", false, html);
+      updatePreview();
+    });
+
+    area.addEventListener("blur", updatePreview);
+    setEmptyClass();
+    return editor;
+  }
+
+  function wrapRtSelection(tag, styleCss) {
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount) {
+      return;
+    }
+    var range = sel.getRangeAt(0);
+    var el = document.createElement(tag);
+    el.setAttribute("style", styleCss);
+    try {
+      range.surroundContents(el);
+    } catch (err) {
+      var frag = range.extractContents();
+      el.appendChild(frag);
+      range.insertNode(el);
+    }
+    var newRange = document.createRange();
+    newRange.selectNodeContents(el);
+    sel.removeAllRanges();
+    sel.addRange(newRange);
+  }
+
+  function unwrapRtFontSize() {
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount) {
+      return;
+    }
+    var range = sel.getRangeAt(0);
+    var root = range.commonAncestorContainer;
+    if (root.nodeType === 3) {
+      root = root.parentNode;
+    }
+    var list = [];
+    if (root && root.tagName === "SPAN") {
+      list.push(root);
+    }
+    if (root && root.querySelectorAll) {
+      var spans = root.querySelectorAll("span");
+      for (var i = 0; i < spans.length; i++) {
+        list.push(spans[i]);
+      }
+    }
+    list.forEach(function (span) {
+      if (!span.getAttribute("style")) {
+        return;
+      }
+      var parts = span
+        .getAttribute("style")
+        .split(";")
+        .map(function (p) {
+          return p.trim();
+        })
+        .filter(Boolean)
+        .filter(function (p) {
+          return p.toLowerCase().indexOf("font-size") !== 0;
+        });
+      if (parts.length) {
+        span.setAttribute("style", parts.join("; "));
+      } else {
+        span.removeAttribute("style");
+      }
+      if (!span.getAttribute("style") && !span.attributes.length) {
+        var parent = span.parentNode;
+        while (span.firstChild) {
+          parent.insertBefore(span.firstChild, span);
+        }
+        parent.removeChild(span);
+      }
+    });
+  }
+
+  function applyRtCommand(editor, cmd, val) {
+    if (!editor) {
+      return;
+    }
+    var area = editor.area;
+    area.focus();
+    if (cmd === "bold" || cmd === "italic" || cmd === "underline") {
+      try {
+        document.execCommand("styleWithCSS", false, false);
+      } catch (e) {}
+      document.execCommand(cmd, false, null);
+    } else if (cmd === "foreColor") {
+      wrapRtSelection("span", "color: " + val);
+    } else if (cmd === "size") {
+      if (val === "normal") {
+        unwrapRtFontSize();
+      } else if (val === "large") {
+        wrapRtSelection("span", "font-size: 1.4em");
+      } else {
+        wrapRtSelection("span", "font-size: 1.9em");
+      }
+    } else if (cmd === "justifyLeft") {
+      area.style.textAlign = "left";
+    } else if (cmd === "justifyCenter") {
+      area.style.textAlign = "center";
+    }
+    editor.updatePreview();
+  }
+
+  var rtOfferRo = initRtEditor(document.getElementById("surprise-offer-ro"));
+  var rtOfferEn = initRtEditor(document.getElementById("surprise-offer-en"));
 
   function api(url, options) {
     return fetch(url, options).then(function (res) {
@@ -206,7 +527,7 @@
 
   function prizeLabel(item) {
     if (!item) return "";
-    return ((item.symbol ? item.symbol + " " : "") + (item.prizeRo || "")).trim();
+    return ((item.symbol ? item.symbol + " " : "") + stripHtml(item.prizeRo || "")).trim();
   }
 
   function showCodeValidation(type, code, match) {
@@ -351,7 +672,7 @@
       var isHighlight = highlightedCode && String(item.code || "").toUpperCase() === highlightedCode;
       html += '<tr class="' + (item.used ? "is-used" : "") + (isHighlight ? " is-highlighted" : "") + '">';
       html += '<td><code class="code-text">' + escapeHtml(item.code) + "</code></td>";
-      html += "<td>" + escapeHtml(item.symbol ? item.symbol + " " : "") + escapeHtml(item.prizeRo) + "</td>";
+      html += "<td>" + escapeHtml(item.symbol ? item.symbol + " " : "") + escapeHtml(stripHtml(item.prizeRo)) + "</td>";
       html += '<td class="device-cell">' + escapeHtml(item.device || "Necunoscut") + "</td>";
       html +=
         '<td class="ref-cell">' +
@@ -460,8 +781,12 @@
         if (radio) {
           radio.checked = true;
         }
-        surpriseOfferRo.value = (data && data.offerRo) || "";
-        surpriseOfferEn.value = (data && data.offerEn) || "";
+        if (rtOfferRo) {
+          rtOfferRo.setContent((data && data.offerRo) || "");
+        }
+        if (rtOfferEn) {
+          rtOfferEn.setContent((data && data.offerEn) || "");
+        }
         surpriseSecret.value = (data && data.secretWord) || "";
         surpriseSavedAt.textContent =
           data && data.updatedAt
@@ -477,8 +802,8 @@
   function saveSurpriseConfig() {
     var payload = {
       mode: currentSurpriseMode(),
-      offerRo: surpriseOfferRo.value.trim(),
-      offerEn: surpriseOfferEn.value.trim(),
+      offerRo: rtOfferRo ? rtOfferRo.getContent() : "",
+      offerEn: rtOfferEn ? rtOfferEn.getContent() : "",
       secretWord: surpriseSecret.value.trim()
     };
 

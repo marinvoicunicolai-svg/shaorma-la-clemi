@@ -68,10 +68,127 @@
     }
   }
 
-  function setBilingual(element, ro, en) {
+  var OFFER_ALLOWED_TAGS = {
+    B: 1, STRONG: 1, I: 1, EM: 1, U: 1, BR: 1, SPAN: 1, DIV: 1, P: 1
+  };
+
+  function normalizeCssColor(v) {
+    var s = String(v || "").trim().toLowerCase();
+    var m = s.match(/^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/);
+    if (m) {
+      return (
+        "#" +
+        [m[1], m[2], m[3]]
+          .map(function (n) {
+            var h = parseInt(n, 10).toString(16);
+            return h.length === 1 ? "0" + h : h;
+          })
+          .join("")
+      );
+    }
+    return s;
+  }
+
+  function offerStyleAllowed(prop, value) {
+    var v = normalizeCssColor(value);
+    if (prop === "color") return /^#(e6392f|ffc93c|ffffff|111111)$/.test(v);
+    if (prop === "font-size") return v === "1.4em" || v === "1.9em";
+    if (prop === "text-align") return v === "left" || v === "center";
+    if (prop === "font-weight") return v === "bold" || v === "700";
+    if (prop === "font-style") return v === "italic";
+    if (prop === "text-decoration") return v === "underline";
+    return false;
+  }
+
+  function filterOfferStyle(el) {
+    if (el.hasAttribute("style")) {
+      var style = el.style;
+      var keep = [];
+      var props = ["color", "font-size", "text-align", "font-weight", "font-style", "text-decoration"];
+      for (var i = 0; i < props.length; i++) {
+        var prop = props[i];
+        var val = style.getPropertyValue(prop);
+        if (val && offerStyleAllowed(prop, val)) {
+          if (prop === "color") {
+            keep.push(prop + ": " + normalizeCssColor(val));
+          } else {
+            keep.push(prop + ": " + val.trim());
+          }
+        }
+      }
+      if (keep.length) {
+        el.setAttribute("style", keep.join("; "));
+      } else {
+        el.removeAttribute("style");
+      }
+    }
+    if (el.hasAttribute("align")) {
+      var a = String(el.getAttribute("align") || "").toLowerCase();
+      if (a === "left" || a === "center") {
+        var prev = el.getAttribute("style");
+        el.setAttribute("style", (prev ? prev + "; " : "") + "text-align: " + a);
+      }
+      el.removeAttribute("align");
+    }
+    var attrs = Array.prototype.slice.call(el.attributes);
+    for (var j = 0; j < attrs.length; j++) {
+      if (attrs[j].name !== "style") {
+        el.removeAttribute(attrs[j].name);
+      }
+    }
+  }
+
+  function sanitizeOfferHtml(html) {
+    var box = document.createElement("div");
+    box.innerHTML = String(html == null ? "" : html);
+
+    function walk(node) {
+      var child = node.firstChild;
+      while (child) {
+        var next = child.nextSibling;
+        if (child.nodeType === 1) {
+          walk(child);
+          if (child.parentNode && child !== box) {
+            var tag = child.tagName;
+            if (tag === "SCRIPT" || tag === "STYLE" || !OFFER_ALLOWED_TAGS[tag]) {
+              if (tag === "SCRIPT" || tag === "STYLE") {
+                child.parentNode.removeChild(child);
+              } else {
+                var parent = child.parentNode;
+                while (child.firstChild) {
+                  parent.insertBefore(child.firstChild, child);
+                }
+                parent.removeChild(child);
+              }
+            } else {
+              filterOfferStyle(child);
+            }
+          }
+        } else if (child.nodeType !== 3) {
+          if (child.parentNode) {
+            child.parentNode.removeChild(child);
+          }
+        }
+        child = next;
+      }
+    }
+
+    walk(box);
+    return box.innerHTML;
+  }
+
+  function setBilingual(element, ro, en, asHtml) {
     if (!element) {
       return;
     }
+    if (asHtml) {
+      element.setAttribute("data-html", "1");
+      element.setAttribute("data-ro", ro);
+      element.setAttribute("data-en", en);
+      element.innerHTML = sanitizeOfferHtml(currentLang === "en" ? en : ro);
+      return;
+    }
+    element.removeAttribute("data-html");
     element.setAttribute("data-ro", ro);
     element.setAttribute("data-en", en);
     element.textContent = currentLang === "en" ? en : ro;
@@ -145,7 +262,11 @@
       }
       var ro = element.getAttribute("data-ro");
       var en = element.getAttribute("data-en");
-      element.textContent = currentLang === "en" ? en : ro;
+      if (element.getAttribute("data-html") === "1") {
+        element.innerHTML = sanitizeOfferHtml(currentLang === "en" ? en : ro);
+      } else {
+        element.textContent = currentLang === "en" ? en : ro;
+      }
     });
 
     document.querySelectorAll(".lang-btn").forEach(function (button) {
@@ -503,7 +624,8 @@
     setBilingual(
       document.getElementById("offer-title"),
       offerCfg.offerRo || (isFree ? "Ofertă gratuită!" : "Reducere specială!"),
-      offerCfg.offerEn || (isFree ? "Free offer!" : "Special discount!")
+      offerCfg.offerEn || (isFree ? "Free offer!" : "Special discount!"),
+      true
     );
 
     var offerSub = document.getElementById("offer-sub");
