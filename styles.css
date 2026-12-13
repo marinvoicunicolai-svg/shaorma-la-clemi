@@ -491,54 +491,6 @@ h4 {
   box-shadow: 0 30px 70px rgba(0, 0, 0, 0.5);
 }
 
-.hero-chip {
-  position: absolute;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 11px;
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  background: rgba(20, 16, 13, 0.86);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
-  font-size: 0.71rem;
-  font-weight: 800;
-  color: var(--cream);
-  white-space: nowrap;
-  animation: float 5.5s ease-in-out infinite;
-}
-
-.hero-chip svg {
-  width: 13px;
-  height: 13px;
-  fill: var(--gold);
-}
-
-.hero-chip-top {
-  top: 2%;
-  left: 0;
-}
-
-.hero-chip-bottom {
-  bottom: 6%;
-  right: 0;
-  animation-delay: 1.4s;
-}
-
-.chip-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--green);
-}
-
-@keyframes float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-6px); }
-}
-
 .features {
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
@@ -1759,10 +1711,6 @@ body.legal-page {
 
   .brand-text {
     font-size: 0.93rem;
-  }
-
-  .hero-chip {
-    font-size: 0.66rem;
   }
 }
 
