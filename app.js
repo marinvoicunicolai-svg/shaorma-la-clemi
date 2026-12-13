@@ -242,6 +242,54 @@
     window.addEventListener("scroll", update, { passive: true });
   }
 
+  function setupSurpriseFab() {
+    var fab = document.querySelector(".surprise-fab");
+    var features = document.querySelector(".features");
+    if (!fab || !features) {
+      return;
+    }
+    var baseBottom = 0;
+    var ticking = false;
+
+    function measureBase() {
+      var previous = fab.style.bottom;
+      fab.style.bottom = "";
+      baseBottom = parseFloat(window.getComputedStyle(fab).bottom) || 0;
+      fab.style.bottom = previous;
+    }
+
+    function update() {
+      ticking = false;
+      var height = fab.offsetHeight;
+      var rect = features.getBoundingClientRect();
+      var naturalTop = window.innerHeight - baseBottom - height;
+      var naturalBottom = window.innerHeight - baseBottom;
+      var gap = 12;
+      if (rect.top < naturalBottom && rect.bottom > naturalTop) {
+        fab.style.bottom = Math.round(window.innerHeight - rect.top + gap) + "px";
+      } else {
+        fab.style.bottom = baseBottom + "px";
+      }
+    }
+
+    function requestUpdate() {
+      if (!ticking) {
+        ticking = true;
+        window.requestAnimationFrame(update);
+      }
+    }
+
+    function handleResize() {
+      measureBase();
+      requestUpdate();
+    }
+
+    measureBase();
+    update();
+    window.addEventListener("scroll", requestUpdate, { passive: true });
+    window.addEventListener("resize", handleResize);
+  }
+
   function escapeHtml(str) {
     return String(str || "")
       .replace(/&/g, "&amp;")
@@ -376,6 +424,7 @@
     setupMenuTabs();
     loadMenu();
     setupHeaderScroll();
+    setupSurpriseFab();
     setupYear();
     applyLanguage(currentLang);
   });
