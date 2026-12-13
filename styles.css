@@ -1714,6 +1714,21 @@ body.legal-page {
   }
 }
 
+@media (max-width: 600px) {
+  .hero-img {
+    object-fit: contain;
+    background: #0b0908;
+  }
+
+  .products {
+    gap: 18px;
+  }
+
+  .product {
+    padding: 20px 18px 18px;
+  }
+}
+
 
 /* Produse indisponibile & imagini produse */
 .product.is-unavailable {
