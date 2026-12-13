@@ -4,6 +4,41 @@
   padding-bottom: 0;
 }
 
+.surprise-page-body #surpriza {
+  min-height: calc(100vh - var(--header-h));
+  display: flex;
+  flex-direction: column;
+}
+
+@supports (min-height: 100svh) {
+  .surprise-page-body #surpriza {
+    min-height: calc(100svh - var(--header-h));
+  }
+}
+
+.surprise-page-body .slot-section {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  padding: 28px 0 22px;
+  scroll-margin-top: 0;
+}
+
+.surprise-page-body .slot-section > .wrap {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.surprise-page-body .slot-section .section-head {
+  margin-bottom: 18px;
+}
+
+.surprise-page-body .slot-machine,
+.surprise-page-body .offer-card {
+  flex: 0 0 auto;
+}
+
 .section-head h1 {
   margin-top: 12px;
   font-size: clamp(1.8rem, 6.4vw, 3rem);
@@ -15,11 +50,226 @@
 .surprise-back-row {
   display: flex;
   justify-content: center;
-  margin-top: 26px;
+  margin-top: auto;
+  padding-top: 16px;
 }
 
 .surprise-back {
   min-width: min(320px, 100%);
+}
+
+@media (max-width: 899px) {
+  .surprise-page-body .slot-section {
+    padding: 16px 0 14px;
+  }
+
+  .surprise-page-body .slot-section .section-head {
+    margin-bottom: 12px;
+  }
+
+  .surprise-page-body .section-head h1 {
+    margin-top: 6px;
+    font-size: clamp(1.65rem, 7vw, 2.4rem);
+  }
+
+  .surprise-page-body .section-head .section-sub {
+    margin-top: 6px;
+    font-size: 0.9rem;
+  }
+
+  .surprise-page-body .slot-machine {
+    padding: 20px 16px;
+  }
+
+  .surprise-page-body .offer-card {
+    padding: 14px;
+  }
+
+  .surprise-page-body .slot-marquee {
+    margin-bottom: 12px;
+  }
+
+  .surprise-page-body .slot-reels {
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .surprise-page-body .slot-reel {
+    height: 90px;
+    font-size: 2.4rem;
+  }
+
+  .surprise-page-body .slot-spin-btn,
+  .surprise-page-body .offer-claim-btn {
+    min-height: 48px;
+  }
+
+  .surprise-page-body .slot-odds {
+    margin-top: 12px;
+    font-size: 0.78rem;
+  }
+
+  .surprise-page-body .offer-emoji {
+    margin-bottom: 4px;
+    font-size: 1.9rem;
+  }
+
+  .surprise-page-body .offer-title {
+    margin-top: 6px;
+  }
+
+  .surprise-page-body .offer-details {
+    margin-top: 8px;
+  }
+
+  .surprise-page-body .offer-sub {
+    margin-top: 4px;
+  }
+
+  .surprise-page-body .offer-secret {
+    margin-top: 8px;
+    gap: 4px;
+  }
+
+  .surprise-page-body .offer-claim-btn {
+    margin-top: 12px;
+  }
+
+  .surprise-page-body .surprise-back-row {
+    padding-top: 12px;
+  }
+
+  .surprise-page-body .surprise-back {
+    min-width: min(280px, 100%);
+  }
+}
+
+@media (max-height: 700px) {
+  .surprise-page-body .offer-claim-btn {
+    min-height: 46px;
+  }
+
+  .surprise-page-body .offer-secret input {
+    padding: 10px 12px;
+  }
+
+  .surprise-page-body .offer-title {
+    font-size: clamp(1.3rem, 4.8vw, 1.75rem);
+  }
+
+  .surprise-page-body .slot-spin-btn {
+    min-height: 46px;
+  }
+}
+
+@media (max-height: 640px) {
+  .surprise-page-body .slot-section {
+    padding: 12px 0 10px;
+  }
+
+  .surprise-page-body .slot-section .section-head {
+    margin-bottom: 10px;
+  }
+
+  .surprise-page-body .section-head h1 {
+    margin-top: 6px;
+    font-size: clamp(1.35rem, 5vw, 1.9rem);
+  }
+
+  .surprise-page-body .section-head .section-sub {
+    margin-top: 6px;
+    font-size: 0.84rem;
+  }
+
+  .surprise-page-body .slot-machine,
+  .surprise-page-body .offer-card {
+    padding: 16px 14px;
+  }
+
+  .surprise-page-body .slot-marquee {
+    display: none;
+  }
+
+  .surprise-page-body .slot-reels {
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .surprise-page-body .slot-reel {
+    height: 72px;
+    font-size: 2rem;
+  }
+
+  .surprise-page-body .slot-spin-btn,
+  .surprise-page-body .offer-claim-btn {
+    min-height: 44px;
+  }
+
+  .surprise-page-body .slot-odds {
+    margin-top: 10px;
+    gap: 4px 12px;
+    font-size: 0.74rem;
+  }
+
+  .surprise-page-body .offer-emoji {
+    display: none;
+  }
+
+  .surprise-page-body .surprise-back-row {
+    padding-top: 10px;
+  }
+
+  .surprise-page-body .surprise-back {
+    min-width: min(240px, 100%);
+    padding: 11px 16px;
+  }
+}
+
+@media (max-height: 500px) {
+  .surprise-page-body .slot-section {
+    padding: 10px 0 8px;
+  }
+
+  .surprise-page-body .slot-section .section-head {
+    margin-bottom: 8px;
+  }
+
+  .surprise-page-body .slot-section .eyebrow,
+  .surprise-page-body .slot-section .section-sub,
+  .surprise-page-body .slot-odds,
+  .surprise-page-body .offer-emoji {
+    display: none;
+  }
+
+  .surprise-page-body .section-head h1 {
+    margin-top: 0;
+    font-size: clamp(1.2rem, 4.4vw, 1.6rem);
+  }
+
+  .surprise-page-body .slot-machine,
+  .surprise-page-body .offer-card {
+    padding: 12px;
+  }
+
+  .surprise-page-body .slot-reel {
+    height: 56px;
+    font-size: 1.6rem;
+  }
+
+  .surprise-page-body .slot-spin-btn,
+  .surprise-page-body .offer-claim-btn {
+    min-height: 40px;
+    font-size: 0.92rem;
+  }
+
+  .surprise-page-body .surprise-back-row {
+    padding-top: 8px;
+  }
+
+  .surprise-page-body .surprise-back {
+    padding: 9px 14px;
+    font-size: 0.88rem;
+  }
 }
 
 .surprise-footer {

@@ -57,6 +57,11 @@ Detalii importante:
 - Căile relative din pagină: `../styles.css`, `../site-config.js`, `../assets/logo.jpeg`.
 - Elemente cu id-uri folosite de JS: `#surprise-eyebrow`, `#surprise-title`, `#surprise-sub`
   (textele de titlu se schimbă dinamic după mod), `#slot-machine` (mod joc) și `#offer-card` (mod ofertă).
+- Layout pe un singur ecran: `<body class="surprise-page-body">`, `#surpriza` are
+  `min-height: calc(100svh - var(--header-h))`, `.slot-section > .wrap` e flex column, iar
+  `.surprise-back-row` are `margin-top: auto`, deci titlul + cardul + butonul înapoi încap fără scroll.
+  Media queries pe `max-height` (700 / 640 / 500px) compactează spațierea pe ecrane scurte
+  (ascund marquee-ul/emoji decorativ, micșorează rolele și butoanele).
 
 ### Modurile active (`GET /api/surprise/config`)
 
@@ -108,7 +113,7 @@ La încărcare, `loadSurpriseMode()` cere configul și afișează un singur mod:
   **fără limită de caractere** (doar sanitizare HTML). `.rt-area` nu mai are `max-height` —
   editorul crește odată cu textul. `prizeRo` din coduri se afișează în admin cu `stripHtml()`.
 - Preview (`.rt-preview`) sub fiecare editor — arată cardul dark similar cu `/surpriza/`.
-- `sw.js`: `CACHE_NAME` **`clemi-static-v7`**; `admin/sw.js`: **`clemi-admin-v3`** (SHELL → `manifest-admin.json`).
+- `sw.js`: `CACHE_NAME` **`clemi-static-v9`**; `admin/sw.js`: **`clemi-admin-v3`** (SHELL → `manifest-admin.json`).
 
 
 ### Urmărire sursă `?ref=`
@@ -197,7 +202,7 @@ Schema codurilor trebuie să rămână compatibilă: `prize_codes` are coloanele
 | Service worker | `sw.js` (rădăcină) | `admin/sw.js` |
 | Nume | „Shaorma La Clemi" / „La Clemi" | „Admin La Clemi" / „Admin Clemi" |
 | `start_url` / `scope` | `/` | `/admin/` (scope `/admin/`) |
-| Cache | `clemi-static-v7` | `clemi-admin-v3` |
+| Cache | `clemi-static-v9` | `clemi-admin-v3` |
 | Legare | `index.html`: `<link rel="manifest">` + `<script>` cu `navigator.serviceWorker.register("/sw.js")` | `admin/index.html`: idem cu `/admin/manifest.json` și `/admin/sw.js` |
 
 Detalii importante:
@@ -210,7 +215,7 @@ Detalii importante:
 - **HTML**: rețea-întâi cu fallback la cache (offline). **CSS/JS/imagini**: cache-first.
 - **`cache.addAll` e înlocuit cu `cache.add(...).catch()`** per URL — un singur URL lipsă nu strică instalarea.
 - **La orice modificare a fișierelor statice (`styles.css`, `app.js`, `admin.js`, `*.css`, `*.js`),
-  mărește `CACHE_NAME`** (acum `clemi-static-v7` / `clemi-admin-v3`), altfel utilizatorii
+  mărește `CACHE_NAME`** (acum `clemi-static-v9` / `clemi-admin-v3`), altfel utilizatorii
   vechi primesc din cache varianta veche. `skipWaiting()` + `clients.claim()` fac schimbul imediat.
 - **Iconițe**: `icon-192.png` / `icon-512.png` generate din `assets/logo.jpeg` — decupaj pătrat 500×500
   centrat pe marcajul shaormăi (centru `777, 345`), fără textul „SHAORMA". Regenerate cu PowerShell +
@@ -247,7 +252,7 @@ Sursa adevărului pentru datele de contact este **`site-config.js`** (`window.SI
   „Bloc interactiv Google Maps", „Aici pot fi adăugate pictogramele oficiale ANPC (SAL / SOL)".
 - Corectură typo: „Totul proaspăt, zilnic" (era „proaspat ,").
 - `legal.html` repetă adresa/programul în 3 locuri — ține-le în sincron cu `site-config.js`.
-- `sw.js`: `CACHE_NAME` **`clemi-static-v7`** (mărit la Etapa 4, editor ofertă, glassmorphism FAB + nav mobil).
+- `sw.js`: `CACHE_NAME` **`clemi-static-v9`** (mărit la Etapa 4, editor ofertă, glassmorphism FAB + nav mobil).
 
 
 ## Limba (RO/EN)
