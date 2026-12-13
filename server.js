@@ -91,10 +91,15 @@ db.exec(`
     mode TEXT NOT NULL DEFAULT 'joc',
     offer_ro TEXT NOT NULL DEFAULT '',
     offer_en TEXT NOT NULL DEFAULT '',
+    details_ro TEXT NOT NULL DEFAULT '',
+    details_en TEXT NOT NULL DEFAULT '',
     secret_word TEXT NOT NULL DEFAULT '',
     updated_at TEXT NOT NULL DEFAULT ''
   );
 `);
+
+ensureColumn("surprise_config", "details_ro", "TEXT NOT NULL DEFAULT ''");
+ensureColumn("surprise_config", "details_en", "TEXT NOT NULL DEFAULT ''");
 
 const SURPRISE_MODES = ["joc", "gratuit", "reducere"];
 const OFFER_PRIZE_IDS = ["gratuit", "reducere"];
@@ -177,18 +182,20 @@ function cleanOfferText(value) {
       return "<" + name + ">";
     }
   );
-  return s.trim().slice(0, 4000);
+  return s.trim();
 }
 
 function getSurpriseConfig() {
   const row = db.prepare("SELECT * FROM surprise_config WHERE id = 1").get();
   if (!row) {
-    return { mode: "joc", offerRo: "", offerEn: "", secretWord: "", updatedAt: "" };
+    return { mode: "joc", offerRo: "", offerEn: "", detailsRo: "", detailsEn: "", secretWord: "", updatedAt: "" };
   }
   return {
     mode: SURPRISE_MODES.indexOf(row.mode) !== -1 ? row.mode : "joc",
     offerRo: row.offer_ro || "",
     offerEn: row.offer_en || "",
+    detailsRo: row.details_ro || "",
+    detailsEn: row.details_en || "",
     secretWord: row.secret_word || "",
     updatedAt: row.updated_at || ""
   };
@@ -197,10 +204,11 @@ function getSurpriseConfig() {
 function saveSurpriseConfig(cfg) {
   const now = new Date().toISOString();
   db.prepare(
-    "INSERT INTO surprise_config (id, mode, offer_ro, offer_en, secret_word, updated_at) VALUES (1, ?, ?, ?, ?, ?) " +
+    "INSERT INTO surprise_config (id, mode, offer_ro, offer_en, details_ro, details_en, secret_word, updated_at) VALUES (1, ?, ?, ?, ?, ?, ?, ?) " +
       "ON CONFLICT(id) DO UPDATE SET mode = excluded.mode, offer_ro = excluded.offer_ro, offer_en = excluded.offer_en, " +
+      "details_ro = excluded.details_ro, details_en = excluded.details_en, " +
       "secret_word = excluded.secret_word, updated_at = excluded.updated_at"
-  ).run(cfg.mode, cfg.offerRo, cfg.offerEn, cfg.secretWord, now);
+  ).run(cfg.mode, cfg.offerRo, cfg.offerEn, cfg.detailsRo || "", cfg.detailsEn || "", cfg.secretWord, now);
   return now;
 }
 
@@ -500,6 +508,8 @@ app.get("/api/surprise/config", (req, res) => {
     mode: cfg.mode,
     offerRo: cfg.offerRo,
     offerEn: cfg.offerEn,
+    detailsRo: cfg.detailsRo,
+    detailsEn: cfg.detailsEn,
     secretRequired: Boolean(cfg.secretWord),
     secretWord: authenticated ? cfg.secretWord : null,
     updatedAt: cfg.updatedAt || null
@@ -513,6 +523,8 @@ app.put("/api/surprise/config", requireAuth, (req, res) => {
     mode,
     offerRo: cleanOfferText(body.offerRo),
     offerEn: cleanOfferText(body.offerEn),
+    detailsRo: cleanOfferText(body.detailsRo),
+    detailsEn: cleanOfferText(body.detailsEn),
     secretWord: String(body.secretWord || "").trim().slice(0, 60)
   });
   res.json({ ok: true, updatedAt: savedAt });

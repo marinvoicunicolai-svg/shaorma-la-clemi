@@ -52,7 +52,7 @@ Detalii importante:
 
 - `<meta name="robots" content="noindex, nofollow">` în `<head>` — **păstrează-l**.
 - `robots.txt` (rădăcină) conține `Disallow: /surpriza/` și `Disallow: /admin/`.
-- Butonul „← Înapoi la meniu / Back to menu" → `/` (bilingv, `data-ro` / `data-en`).
+- Butonul „← Înapoi la pagina principală / Back to home" → `/` (bilingv, `data-ro` / `data-en`).
 - Footer: promoție 100% gratuită, fără bani reali, premii exclusiv produse/reduceri Shaorma La Clemi.
 - Căile relative din pagină: `../styles.css`, `../site-config.js`, `../assets/logo.jpeg`.
 - Elemente cu id-uri folosite de JS: `#surprise-eyebrow`, `#surprise-title`, `#surprise-sub`
@@ -71,6 +71,9 @@ La încărcare, `loadSurpriseMode()` cere configul și afișează un singur mod:
 - Textele ofertei sunt bilingve (`offerRo` / `offerEn`) și se injectează pe `#offer-title` cu
   `setBilingual(..., asHtml=true)` → `innerHTML` + `sanitizeOfferHtml()` (whitelist tags/styles).
   Elementul primește `data-html="1"`; `applyLanguage()` ramână pe `textContent` fără acest atribut.
+- Detaliile (`detailsRo` / `detailsEn`) se injectează identic pe `#offer-details`, **sub titlu și
+  deasupra butonului „Vezi meniul"**, în ambele moduri de ofertă; dacă un text lipsește, se
+  completează cu cealaltă limbă, iar dacă lipsesc ambele `#offer-details` rămâne `hidden`.
 - `#surprise-sub` (subtitlul secțiunii) se schimbă după mod; `#offer-sub` (din card) e afișat **doar în `gratuit`**.
 - Cuvântul secret (`#offer-secret-wrap`) și generarea codului există **doar în `gratuit`**.
   Dacă adminul l-a setat, serverul **refuză** revendicarea fără el
@@ -89,7 +92,9 @@ La încărcare, `loadSurpriseMode()` cere configul și afișează un singur mod:
 
 ### Editor rich text pentru descrierea ofertei (admin)
 
-- Câmpurile `Descriere ofertă (RO)/(EN)` sunt **contenteditable** (`.rt-area`), nu `<input>`.
+- Câmpurile `Descriere ofertă (RO)/(EN)` (`#surprise-offer-ro/en`) și
+  `Detalii / Condiții ofertă (RO)/(EN)` (`#surprise-details-ro/en`) sunt **contenteditable**
+  (`.rt-area`), nu `<input>`; toate patru sunt în `#offer-fields` (ascuns când modul e `joc`).
 - Toolbar (`.rt-toolbar`): Bold/Italic/Underline (`execCommand`), culori
   `#e6392f` / `#ffc93c` / `#ffffff` / `#111111` (wrap `<span style="color:...">`),
   mărimi Normal / Mare (`1.4em`) / Titlu (`1.9em`), aliniere stânga/centru
@@ -100,9 +105,10 @@ La încărcare, `loadSurpriseMode()` cere configul și afișează un singur mod:
   tags `b,strong,i,em,u,br,span,div,p`; style doar color/font-size/text-align/
   font-weight/font-style/text-decoration din whitelist; unwrap restul; `align` → `text-align`.
 - Server: `cleanOfferText()` în `server.js` **și** `functions/index.js` (regex echivalent) →
-  max **4000** caractere. `prizeRo` din coduri se afișează în admin cu `stripHtml()`.
+  **fără limită de caractere** (doar sanitizare HTML). `.rt-area` nu mai are `max-height` —
+  editorul crește odată cu textul. `prizeRo` din coduri se afișează în admin cu `stripHtml()`.
 - Preview (`.rt-preview`) sub fiecare editor — arată cardul dark similar cu `/surpriza/`.
-- `sw.js`: `CACHE_NAME` **`clemi-static-v3`**; `admin/sw.js`: **`clemi-admin-v2`** (SHELL → `manifest-admin.json`).
+- `sw.js`: `CACHE_NAME` **`clemi-static-v7`**; `admin/sw.js`: **`clemi-admin-v3`** (SHELL → `manifest-admin.json`).
 
 
 ### Urmărire sursă `?ref=`
@@ -118,10 +124,21 @@ La încărcare, `loadSurpriseMode()` cere configul și afișează un singur mod:
 - Markup: `index.html`, ultima parte a `<body>`, clasa `.surprise-fab`, `href="/surpriza/"`.
 - Atribute bilingve: `data-ro="🎁 Surpriza Zilei"` / `data-en="🎁 Daily Surprise"`.
 - CSS: `styles.css`, regula `.surprise-fab` (lângă `.sticky-bar`).
-  - mobil: `position: fixed; right: 16px; bottom: 85px;` (deasupra barei Call/Order, `z-index: 70`)
+  - mobil: `position: fixed; right: 16px; bottom: calc(90px + env(safe-area-inset-bottom, 0px));` (deasupra barei Call/Order, `z-index: 70`)
   - desktop `@media (min-width: 768px)`: `right: 24px; bottom: 24px;`
-  - culori: fundal `#f5b942`, text `#0d0d0d`.
+  - glassmorphism: fundal `rgba(245, 185, 66, 0.78)`, `backdrop-filter: blur(14px)`, border `rgba(255,255,255,0.35)`, inel interior alb.
 - Este tradus automat de `applyLanguage()` din `app.js` (ca orice element cu `data-en`).
+
+## Navigație header pe mobil (`< 900px`)
+
+- `.main-nav` e `display: none` pe baza, dar în `@media (max-width: 899px)` devine al doilea rând al
+  header-ului: `.header-inner { flex-wrap: wrap; row-gap: 6px }` + `.main-nav { order: 3; width: 100% }`.
+- Rezultat: rândul 1 = brand + RO/EN, rândul 2 = Meniu / Livrare / Recenzii / Locație
+  (`justify-content: space-between`, cu `border-top` de separare).
+- Header-ul crește de la 64px la ~91px pe mobil → `.section { scroll-margin-top: 100px }`
+  în același media query (cel desktop rămâne 76px), ca țintele `#meniu/#livrare/#recenzii/#locatie`
+  să nu ascundă sub header la click.
+- `index.html` nu se modifică — doar CSS; link-ul „Locație" (`#locatie`) e calea rapidă spre hartă/program.
 
 ## Legătura cu `/admin/` (fluxul premiilor)
 
@@ -151,8 +168,8 @@ Endpoint-uri API (identice local în `server.js` și în producție în `functio
 |---|---|---|
 | `POST /api/spin` | public | Generează premiul + codul unic (acceptă `ref`, `deviceId`) |
 | `POST /api/surprise/claim` | public | Cod de ofertă (`gratuit`), 1/zi per dispozitiv, verifică `secretWord` |
-| `GET /api/surprise/config` | public | Modul activ + textele ofertei (`secretWord` doar autentificat) |
-| `PUT /api/surprise/config` | `requireAuth` | Salvează modul, textele și cuvântul secret |
+| `GET /api/surprise/config` | public | Modul activ + textele ofertei + detaliile (`secretWord` doar autentificat) |
+| `PUT /api/surprise/config` | `requireAuth` | Salvează modul, textele, detaliile și cuvântul secret |
 | `POST /api/codes/:code/claim-click` | public | Marchează click-ul WhatsApp |
 | `GET /api/products` | public | Meniu |
 | `GET /api/codes` | `requireAuth` | Listă coduri pentru admin (căutarea include `ref`) |
@@ -180,7 +197,7 @@ Schema codurilor trebuie să rămână compatibilă: `prize_codes` are coloanele
 | Service worker | `sw.js` (rădăcină) | `admin/sw.js` |
 | Nume | „Shaorma La Clemi" / „La Clemi" | „Admin La Clemi" / „Admin Clemi" |
 | `start_url` / `scope` | `/` | `/admin/` (scope `/admin/`) |
-| Cache | `clemi-static-v3` | `clemi-admin-v2` |
+| Cache | `clemi-static-v7` | `clemi-admin-v3` |
 | Legare | `index.html`: `<link rel="manifest">` + `<script>` cu `navigator.serviceWorker.register("/sw.js")` | `admin/index.html`: idem cu `/admin/manifest.json` și `/admin/sw.js` |
 
 Detalii importante:
@@ -193,7 +210,7 @@ Detalii importante:
 - **HTML**: rețea-întâi cu fallback la cache (offline). **CSS/JS/imagini**: cache-first.
 - **`cache.addAll` e înlocuit cu `cache.add(...).catch()`** per URL — un singur URL lipsă nu strică instalarea.
 - **La orice modificare a fișierelor statice (`styles.css`, `app.js`, `admin.js`, `*.css`, `*.js`),
-  mărește `CACHE_NAME`** (acum `clemi-static-v3` / `clemi-admin-v2`), altfel utilizatorii
+  mărește `CACHE_NAME`** (acum `clemi-static-v7` / `clemi-admin-v3`), altfel utilizatorii
   vechi primesc din cache varianta veche. `skipWaiting()` + `clients.claim()` fac schimbul imediat.
 - **Iconițe**: `icon-192.png` / `icon-512.png` generate din `assets/logo.jpeg` — decupaj pătrat 500×500
   centrat pe marcajul shaormăi (centru `777, 345`), fără textul „SHAORMA". Regenerate cu PowerShell +
@@ -230,7 +247,7 @@ Sursa adevărului pentru datele de contact este **`site-config.js`** (`window.SI
   „Bloc interactiv Google Maps", „Aici pot fi adăugate pictogramele oficiale ANPC (SAL / SOL)".
 - Corectură typo: „Totul proaspăt, zilnic" (era „proaspat ,").
 - `legal.html` repetă adresa/programul în 3 locuri — ține-le în sincron cu `site-config.js`.
-- `sw.js`: `CACHE_NAME` **`clemi-static-v3`** (mărit la Etapa 4 + editor ofertă).
+- `sw.js`: `CACHE_NAME` **`clemi-static-v7`** (mărit la Etapa 4, editor ofertă, glassmorphism FAB + nav mobil).
 
 
 ## Limba (RO/EN)

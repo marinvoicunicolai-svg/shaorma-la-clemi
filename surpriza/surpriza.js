@@ -628,6 +628,14 @@
       true
     );
 
+    var detailsEl = document.getElementById("offer-details");
+    if (detailsEl) {
+      var detailsRo = offerCfg.detailsRo || "";
+      var detailsEn = offerCfg.detailsEn || "";
+      setBilingual(detailsEl, detailsRo || detailsEn, detailsEn || detailsRo, true);
+      detailsEl.hidden = !detailsRo && !detailsEn;
+    }
+
     var offerSub = document.getElementById("offer-sub");
     var secretWrap = document.getElementById("offer-secret-wrap");
     var claimBtn = document.getElementById("offer-claim-btn");

@@ -237,7 +237,7 @@ function cleanOfferText(value) {
       return "<" + name + ">";
     }
   );
-  return s.trim().slice(0, 4000);
+  return s.trim();
 }
 
 function normalizeSurpriseConfig(data) {
@@ -246,6 +246,8 @@ function normalizeSurpriseConfig(data) {
     mode: SURPRISE_MODES.indexOf(source.mode) !== -1 ? source.mode : "joc",
     offerRo: cleanOfferText(source.offerRo),
     offerEn: cleanOfferText(source.offerEn),
+    detailsRo: cleanOfferText(source.detailsRo),
+    detailsEn: cleanOfferText(source.detailsEn),
     secretWord: String(source.secretWord || "").trim().slice(0, 60),
     updatedAt: String(source.updatedAt || "")
   };
@@ -550,6 +552,8 @@ app.get("/api/surprise/config", async function (req, res) {
       mode: cfg.mode,
       offerRo: cfg.offerRo,
       offerEn: cfg.offerEn,
+      detailsRo: cfg.detailsRo,
+      detailsEn: cfg.detailsEn,
       secretRequired: Boolean(cfg.secretWord),
       secretWord: authenticated ? cfg.secretWord : null,
       updatedAt: cfg.updatedAt || null
@@ -566,6 +570,8 @@ app.put("/api/surprise/config", requireAuth, async function (req, res) {
     mode: SURPRISE_MODES.indexOf(body.mode) !== -1 ? body.mode : "joc",
     offerRo: cleanOfferText(body.offerRo),
     offerEn: cleanOfferText(body.offerEn),
+    detailsRo: cleanOfferText(body.detailsRo),
+    detailsEn: cleanOfferText(body.detailsEn),
     secretWord: String(body.secretWord || "").trim().slice(0, 60),
     updatedAt: new Date().toISOString()
   };

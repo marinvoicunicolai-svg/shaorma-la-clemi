@@ -54,6 +54,7 @@
   border: 2px solid var(--gold);
   background: linear-gradient(180deg, rgba(42, 28, 14, 0.97), rgba(16, 11, 8, 0.99));
   box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.22),
     0 0 28px rgba(245, 185, 66, 0.32),
     0 0 56px rgba(217, 45, 32, 0.2),
     inset 0 0 24px rgba(255, 201, 60, 0.08);
@@ -89,6 +90,29 @@
 .offer-title div,
 .offer-title p {
   margin: 0;
+}
+
+.offer-details {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.offer-details div,
+.offer-details p {
+  margin: 0;
+}
+
+.offer-details b,
+.offer-details strong {
+  color: var(--cream);
+  font-weight: 800;
+}
+
+.offer-details[hidden] {
+  display: none;
 }
 
 .offer-sub {
@@ -174,6 +198,7 @@
   border: 2px solid var(--gold);
   background: linear-gradient(180deg, rgba(28, 20, 16, 0.96), rgba(14, 10, 8, 0.98));
   box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.22),
     0 0 24px rgba(255, 201, 60, 0.28),
     0 0 48px rgba(217, 45, 32, 0.24),
     inset 0 0 22px rgba(255, 201, 60, 0.08);

@@ -389,6 +389,8 @@
 
   var rtOfferRo = initRtEditor(document.getElementById("surprise-offer-ro"));
   var rtOfferEn = initRtEditor(document.getElementById("surprise-offer-en"));
+  var rtDetailsRo = initRtEditor(document.getElementById("surprise-details-ro"));
+  var rtDetailsEn = initRtEditor(document.getElementById("surprise-details-en"));
 
   function api(url, options) {
     return fetch(url, options).then(function (res) {
@@ -787,6 +789,12 @@
         if (rtOfferEn) {
           rtOfferEn.setContent((data && data.offerEn) || "");
         }
+        if (rtDetailsRo) {
+          rtDetailsRo.setContent((data && data.detailsRo) || "");
+        }
+        if (rtDetailsEn) {
+          rtDetailsEn.setContent((data && data.detailsEn) || "");
+        }
         surpriseSecret.value = (data && data.secretWord) || "";
         surpriseSavedAt.textContent =
           data && data.updatedAt
@@ -804,6 +812,8 @@
       mode: currentSurpriseMode(),
       offerRo: rtOfferRo ? rtOfferRo.getContent() : "",
       offerEn: rtOfferEn ? rtOfferEn.getContent() : "",
+      detailsRo: rtDetailsRo ? rtDetailsRo.getContent() : "",
+      detailsEn: rtDetailsEn ? rtDetailsEn.getContent() : "",
       secretWord: surpriseSecret.value.trim()
     };
 
