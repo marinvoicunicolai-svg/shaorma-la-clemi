@@ -28,5 +28,13 @@ window.SITE_CONFIG = {
     terms: "legal.html#termeni",
     privacy: "legal.html#confidentialitate",
     allergens: "legal.html#alergeni"
+  },
+  loyalty: {
+    stampsForReward: 5,
+    rewardNameRo: "Shaorma gratis",
+    rewardNameEn: "Free shaorma",
+    rewardCodeTag: "LOYAL",
+    eligibleRo: "Valabil exclusiv pentru comenzile ridicate personal în locație. Comenzile de livrare (Glovo, Bolt Food, Wolt etc.) nu acumulează stamp-uri.",
+    eligibleEn: "Valid exclusively for orders picked up in person at the location. Delivery orders (Glovo, Bolt Food, Wolt etc.) do not accumulate stamps."
   }
 };

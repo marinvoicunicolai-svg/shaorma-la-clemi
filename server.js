@@ -12,6 +12,20 @@ const PRODUCTS_FILE = path.join(__dirname, "products.json");
 const ASSETS_DIR = path.join(__dirname, "assets");
 const DATA_DIR = path.join(__dirname, "data");
 const DB_FILE = process.env.DB_FILE || path.join(DATA_DIR, "clemi.db");
+const SITE_CONFIG_FILE = path.join(__dirname, "site-config.js");
+
+// Preia configuratia de fidelitate din site-config.js (surse de adevăr pentru frontend).
+let SITE_CONFIG_SERVER = {};
+try {
+  const raw = fs.readFileSync(SITE_CONFIG_FILE, "utf8");
+  // site-config.js contine un obiect JS literal (fara ghilimele pe chei), nu JSON strict.
+  // Evaluam intr-un context izolat pentru a extrage window.SITE_CONFIG.
+  const wrapper = "return (function(window) { " + raw + " return window.SITE_CONFIG || {}; })(window);";
+  const fn = new Function("window", wrapper);
+  SITE_CONFIG_SERVER = fn({});
+} catch (err) {
+  console.warn("Nu am putut citi site-config.js pentru fidelitate:", err);
+}
 
 // Date de autentificare locale (le poți schimba aici oricând)
 const ADMIN_USER = process.env.ADMIN_USER || "admin";
@@ -101,6 +115,40 @@ db.exec(`
 ensureColumn("surprise_config", "details_ro", "TEXT NOT NULL DEFAULT ''");
 ensureColumn("surprise_config", "details_en", "TEXT NOT NULL DEFAULT ''");
 
+// --- Tabele fidelitate ---
+db.exec(`
+  CREATE TABLE IF NOT EXISTS loyalty_cards (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    card_id TEXT NOT NULL UNIQUE,
+    phone TEXT NOT NULL UNIQUE,
+    customer_name TEXT NOT NULL DEFAULT '',
+    device_id TEXT NOT NULL DEFAULT '',
+    stamps INTEGER NOT NULL DEFAULT 0,
+    stamps_total INTEGER NOT NULL DEFAULT 0,
+    rewards_earned INTEGER NOT NULL DEFAULT 0,
+    rewards_redeemed INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    last_stamp_at TEXT,
+    is_active INTEGER NOT NULL DEFAULT 1
+  );
+  CREATE INDEX IF NOT EXISTS idx_loyalty_cards_phone ON loyalty_cards (phone);
+  CREATE INDEX IF NOT EXISTS idx_loyalty_cards_card_id ON loyalty_cards (card_id);
+  CREATE INDEX IF NOT EXISTS idx_loyalty_cards_device_id ON loyalty_cards (device_id);
+
+  CREATE TABLE IF NOT EXISTS loyalty_stamps (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    card_id TEXT NOT NULL,
+    stamp_no INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    staff_note TEXT NOT NULL DEFAULT ''
+  );
+  CREATE INDEX IF NOT EXISTS idx_loyalty_stamps_card_id ON loyalty_stamps (card_id);
+`);
+
+ensureColumn("loyalty_cards", "device_id", "TEXT NOT NULL DEFAULT ''");
+ensureColumn("loyalty_cards", "is_active", "INTEGER NOT NULL DEFAULT 1");
+ensureColumn("loyalty_stamps", "staff_note", "TEXT NOT NULL DEFAULT ''");
+
 const SURPRISE_MODES = ["joc", "gratuit", "reducere"];
 const OFFER_PRIZE_IDS = ["gratuit", "reducere"];
 
@@ -117,6 +165,35 @@ function sanitizeDeviceId(value) {
     .trim()
     .replace(/[^A-Za-z0-9_-]/g, "")
     .slice(0, 64);
+}
+
+function sanitizePhone(value) {
+  return String(value || "")
+    .trim()
+    .replace(/[^\d+]/g, "")
+    .slice(0, 20);
+}
+
+function generateCardId() {
+  const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = crypto.randomBytes(6);
+  let suffix = "";
+  for (let i = 0; i < 6; i += 1) {
+    suffix += ALPHABET[bytes[i] % ALPHABET.length];
+  }
+  return "LOYAL-" + suffix;
+}
+
+function getLoyaltyConfig() {
+  const loyalty = (SITE_CONFIG_SERVER && SITE_CONFIG_SERVER.loyalty) || {};
+  return {
+    stampsForReward: Number(loyalty.stampsForReward) || 5,
+    rewardNameRo: loyalty.rewardNameRo || "Shaorma gratis",
+    rewardNameEn: loyalty.rewardNameEn || "Free shaorma",
+    rewardCodeTag: loyalty.rewardCodeTag || "LOYAL",
+    eligibleRo: loyalty.eligibleRo || "",
+    eligibleEn: loyalty.eligibleEn || ""
+  };
 }
 
 function sanitizeOfferStyle(css) {
@@ -744,6 +821,367 @@ app.post("/api/codes/:code/use", requireAuth, (req, res) => {
 
   const row = db.prepare("SELECT * FROM prize_codes WHERE code = ?").get(code);
   res.json({ ok: true, code: row.code, used: true, usedAt: row.used_at, usedBy: row.used_by });
+});
+
+// ========================================================================
+// API: Fidelitate (card digital, stamp-uri, redeem)
+// ========================================================================
+
+app.get("/api/loyalty/config", (_req, res) => {
+  res.json(getLoyaltyConfig());
+});
+
+// Obtine sau creeaza cardul curent al dispozitivului (dupa deviceId).
+app.get("/api/loyalty/card", (req, res) => {
+  const deviceId = sanitizeDeviceId(req.query.deviceId || "");
+  if (!deviceId) {
+    return res.status(400).json({ error: "deviceId obligatoriu." });
+  }
+
+  let row = db
+    .prepare("SELECT * FROM loyalty_cards WHERE device_id = ? AND is_active = 1 ORDER BY created_at DESC LIMIT 1")
+    .get(deviceId);
+
+  if (!row) {
+    const now = new Date().toISOString();
+    const cardId = generateCardId();
+    try {
+      db.prepare(
+        "INSERT INTO loyalty_cards (card_id, phone, customer_name, device_id, stamps, stamps_total, rewards_earned, rewards_redeemed, created_at, is_active) VALUES (?, ?, ?, ?, 0, 0, 0, 0, ?, 1)"
+      ).run(cardId, "", "", deviceId, now);
+      row = {
+        card_id: cardId,
+        phone: "",
+        customer_name: "",
+        device_id: deviceId,
+        stamps: 0,
+        stamps_total: 0,
+        rewards_earned: 0,
+        rewards_redeemed: 0,
+        created_at: now,
+        last_stamp_at: null,
+        is_active: 1
+      };
+    } catch (err) {
+      return res.status(500).json({ error: "Nu am putut crea cardul de fidelitate." });
+    }
+  }
+
+  res.json({
+    cardId: row.card_id,
+    phone: row.phone || "",
+    customerName: row.customer_name || "",
+    deviceId: row.device_id,
+    stamps: row.stamps || 0,
+    stampsTotal: row.stamps_total || 0,
+    rewardsEarned: row.rewards_earned || 0,
+    rewardsRedeemed: row.rewards_redeemed || 0,
+    createdAt: row.created_at,
+    lastStampAt: row.last_stamp_at || null,
+    isActive: Boolean(row.is_active)
+  });
+});
+
+// Leaga un numar de telefon de cardul curent (obligatoriu la prima vizita).
+app.post("/api/loyalty/card/link", (req, res) => {
+  const body = req.body || {};
+  const deviceId = sanitizeDeviceId(body.deviceId || "");
+  const phone = sanitizePhone(body.phone || "");
+  const customerName = String(body.customerName || "").trim().slice(0, 120);
+
+  if (!deviceId) {
+    return res.status(400).json({ error: "deviceId obligatoriu." });
+  }
+  if (!phone) {
+    return res.status(400).json({ error: "Telefonul este obligatoriu." });
+  }
+
+  // Verifica daca telefonul este deja alocat unui alt card activ.
+  const existingByPhone = db
+    .prepare("SELECT * FROM loyalty_cards WHERE phone = ? AND is_active = 1 LIMIT 1")
+    .get(phone);
+  if (existingByPhone && String(existingByPhone.device_id) !== deviceId) {
+    return res.status(409).json({ error: "Acest numar de telefon este deja asociat unui alt card." });
+  }
+
+  let row = db
+    .prepare("SELECT * FROM loyalty_cards WHERE device_id = ? AND is_active = 1 ORDER BY created_at DESC LIMIT 1")
+    .get(deviceId);
+
+  const now = new Date().toISOString();
+  if (!row) {
+    const cardId = generateCardId();
+    try {
+      db.prepare(
+        "INSERT INTO loyalty_cards (card_id, phone, customer_name, device_id, stamps, stamps_total, rewards_earned, rewards_redeemed, created_at, is_active) VALUES (?, ?, ?, ?, 0, 0, 0, 0, ?, 1)"
+      ).run(cardId, phone, customerName, deviceId, now);
+      row = {
+        card_id: cardId,
+        phone,
+        customer_name: customerName,
+        device_id: deviceId,
+        stamps: 0,
+        stamps_total: 0,
+        rewards_earned: 0,
+        rewards_redeemed: 0,
+        created_at: now,
+        last_stamp_at: null,
+        is_active: 1
+      };
+    } catch (err) {
+      return res.status(500).json({ error: "Nu am putut crea cardul." });
+    }
+  } else {
+    try {
+      db.prepare(
+        "UPDATE loyalty_cards SET phone = ?, customer_name = COALESCE(?, customer_name) WHERE card_id = ?"
+      ).run(phone, customerName, row.card_id);
+    } catch (err) {
+      // Ignore update errors on older DBs.
+    }
+    row = db.prepare("SELECT * FROM loyalty_cards WHERE card_id = ?").get(row.card_id);
+  }
+
+  res.json({
+    ok: true,
+    cardId: row.card_id,
+    phone: row.phone || "",
+    customerName: row.customer_name || "",
+    deviceId: row.device_id,
+    stamps: row.stamps || 0
+  });
+});
+
+// Transfera cardul pe un dispozitiv nou (admin autentificat).
+app.post("/api/loyalty/card/transfer", requireAuth, (req, res) => {
+  const body = req.body || {};
+  const cardId = String(body.cardId || "").trim().toUpperCase();
+  const newDeviceId = sanitizeDeviceId(body.deviceId || "");
+  const rawPhone = sanitizePhone(body.phone || "");
+
+  if (!cardId || !newDeviceId) {
+    return res.status(400).json({ error: "cardId si deviceId sunt obligatorii." });
+  }
+
+  const row = db
+    .prepare("SELECT * FROM loyalty_cards WHERE card_id = ? AND is_active = 1 LIMIT 1")
+    .get(cardId);
+  if (!row) {
+    return res.status(404).json({ error: "Cardul nu a fost gasit." });
+  }
+
+  const deviceOwner = db
+    .prepare("SELECT card_id FROM loyalty_cards WHERE device_id = ? AND is_active = 1 AND card_id != ? LIMIT 1")
+    .get(newDeviceId, cardId);
+  if (deviceOwner) {
+    return res.status(409).json({ error: "Acest dispozitiv este deja asociat altui card." });
+  }
+
+  const nextPhone = rawPhone || row.phone || "";
+  if (nextPhone) {
+    const phoneOwner = db
+      .prepare("SELECT card_id FROM loyalty_cards WHERE phone = ? AND is_active = 1 AND card_id != ? LIMIT 1")
+      .get(nextPhone, cardId);
+    if (phoneOwner) {
+      return res.status(409).json({ error: "Acest numar de telefon este deja asociat altui card." });
+    }
+  }
+
+  try {
+    db.prepare("UPDATE loyalty_cards SET device_id = ?, phone = ? WHERE card_id = ?")
+      .run(newDeviceId, nextPhone, cardId);
+  } catch (err) {
+    return res.status(500).json({ error: "Nu am putut transfera cardul." });
+  }
+
+  const updated = db.prepare("SELECT * FROM loyalty_cards WHERE card_id = ?").get(cardId);
+  res.json({
+    ok: true,
+    cardId: updated.card_id,
+    phone: updated.phone || "",
+    customerName: updated.customer_name || "",
+    deviceId: updated.device_id,
+    stamps: updated.stamps || 0,
+    stampsTotal: updated.stamps_total || 0,
+    rewardsEarned: updated.rewards_earned || 0,
+    rewardsRedeemed: updated.rewards_redeemed || 0
+  });
+});
+
+// Adauga o stampă pe un card (doar personal autentificat).
+app.post("/api/loyalty/stamp", requireAuth, (req, res) => {
+  const body = req.body || {};
+  const cardId = String(body.cardId || "").trim().toUpperCase();
+  const phone = sanitizePhone(body.phone || "");
+  const staffNote = String(body.staffNote || "").trim().slice(0, 200);
+
+  if (!cardId && !phone) {
+    return res.status(400).json({ error: "cardId sau telefon obligatoriu." });
+  }
+
+  let row;
+  if (cardId) {
+    row = db.prepare("SELECT * FROM loyalty_cards WHERE card_id = ? AND is_active = 1 LIMIT 1").get(cardId);
+  }
+  if (!row && phone) {
+    row = db.prepare("SELECT * FROM loyalty_cards WHERE phone = ? AND is_active = 1 LIMIT 1").get(phone);
+  }
+  if (!row) {
+    return res.status(404).json({ error: "Cardul nu a fost gasit." });
+  }
+
+  const now = new Date().toISOString();
+  const newStamps = Number(row.stamps || 0) + 1;
+  const newTotal = Number(row.stamps_total || 0) + 1;
+
+  // Numarul de stamp in acest card (pentru audit).
+  const stampCountRow = db.prepare("SELECT COUNT(*) AS cnt FROM loyalty_stamps WHERE card_id = ?").get(row.card_id);
+  const stampNo = Number(stampCountRow.cnt || 0) + 1;
+
+  try {
+    db.prepare(
+      "UPDATE loyalty_cards SET stamps = ?, stamps_total = ?, last_stamp_at = ? WHERE card_id = ?"
+    ).run(newStamps, newTotal, now, row.card_id);
+
+    db.prepare(
+      "INSERT INTO loyalty_stamps (card_id, stamp_no, created_at, staff_note) VALUES (?, ?, ?, ?)"
+    ).run(row.card_id, stampNo, now, staffNote);
+  } catch (err) {
+    return res.status(500).json({ error: "Nu am putut adauga stampatura." });
+  }
+
+  row = db.prepare("SELECT * FROM loyalty_cards WHERE card_id = ?").get(row.card_id);
+
+  res.json({
+    ok: true,
+    cardId: row.card_id,
+    phone: row.phone || "",
+    stamps: row.stamps || 0,
+    stampsTotal: row.stamps_total || 0,
+    lastStampAt: row.last_stamp_at,
+    stampNo
+  });
+});
+
+// Lista cardurilor (doar personal autentificat), cu cautare.
+app.get("/api/loyalty/cards", requireAuth, (req, res) => {
+  const q = String(req.query.q || "").trim();
+  const status = String(req.query.status || "all");
+  const parsedLimit = parseInt(req.query.limit, 10);
+  const limit = Math.min(Math.max(Number.isNaN(parsedLimit) ? 100 : parsedLimit, 1), 1000);
+
+  const where = [];
+  const params = [];
+  if (status === "active") {
+    where.push("is_active = 1");
+  } else if (status === "inactive") {
+    where.push("is_active = 0");
+  }
+  if (q) {
+    where.push("(phone LIKE ? OR card_id LIKE ? OR customer_name LIKE ?)");
+    const like = "%" + q + "%";
+    params.push(like, like, like);
+  }
+  const whereSql = where.length ? " WHERE " + where.join(" AND ") : "";
+
+  let rows;
+  try {
+    rows = db
+      .prepare(
+        "SELECT * FROM loyalty_cards" + whereSql + " ORDER BY last_stamp_at DESC, created_at DESC LIMIT ?"
+      )
+      .all(...params, limit);
+  } catch (err) {
+    return res.status(500).json({ error: "Nu am putut citi cardurile." });
+  }
+
+  res.json({
+    cards: rows.map(function (row) {
+      return {
+        cardId: row.card_id,
+        phone: row.phone || "",
+        customerName: row.customer_name || "",
+        deviceId: row.device_id || "",
+        stamps: row.stamps || 0,
+        stampsTotal: row.stamps_total || 0,
+        rewardsEarned: row.rewards_earned || 0,
+        rewardsRedeemed: row.rewards_redeemed || 0,
+        createdAt: row.created_at,
+        lastStampAt: row.last_stamp_at || null,
+        isActive: Boolean(row.is_active)
+      };
+    })
+  });
+});
+
+// Redeem recompensa (shaorma gratis) - DOAR dupa verificare deviceId.
+app.post("/api/loyalty/redeem", (req, res) => {
+  const body = req.body || {};
+  const cardId = String(body.cardId || "").trim().toUpperCase();
+  const deviceId = sanitizeDeviceId(body.deviceId || "");
+
+  if (!cardId || !deviceId) {
+    return res.status(400).json({ error: "cardId si deviceId sunt obligatorii." });
+  }
+
+  const cfg = getLoyaltyConfig();
+  const row = db.prepare("SELECT * FROM loyalty_cards WHERE card_id = ? AND is_active = 1 LIMIT 1").get(cardId);
+  if (!row) {
+    return res.status(404).json({ error: "Cardul nu a fost gasit." });
+  }
+
+  if (String(row.device_id) !== deviceId) {
+    return res.status(403).json({ error: "Dispozitivul nu coincide cu cardul. Verificati telefonul si cereti transfer dispozitiv in panoul admin." });
+  }
+
+  if (Number(row.stamps || 0) < cfg.stampsForReward) {
+    return res.status(400).json({
+      error: "Stamp-uri insuficiente.",
+      stamps: row.stamps,
+      needed: cfg.stampsForReward
+    });
+  }
+
+  // Genereaza cod unic de recompensa in prize_codes.
+  const prize = {
+    id: "loyalty_reward",
+    symbol: "🌯",
+    codeTag: cfg.rewardCodeTag,
+    ro: cfg.rewardNameRo,
+    en: cfg.rewardNameEn
+  };
+  const now = new Date().toISOString();
+  const ip = getClientIp(req);
+  const device = describeDevice(req.headers["user-agent"]);
+
+  let code;
+  try {
+    code = generateUniqueCode(prize.codeTag);
+    insertCode.run(code, prize.id, prize.symbol, prize.ro, prize.en, now, ip, device, null, deviceId);
+  } catch (err) {
+    return res.status(500).json({ error: "Nu am putut genera codul de recompensa." });
+  }
+
+  // Resetare stamp-uri dupa redeem.
+  const newStamps = Number(row.stamps || 0) - cfg.stampsForReward;
+  try {
+    db.prepare(
+      "UPDATE loyalty_cards SET stamps = ?, rewards_earned = rewards_earned + 1, rewards_redeemed = rewards_redeemed + 1 WHERE card_id = ?"
+    ).run(newStamps, cardId);
+  } catch (err) {
+    return res.status(500).json({ error: "Nu am putut actualiza cardul dupa redeem." });
+  }
+
+  res.json({
+    ok: true,
+    code,
+    prizeId: prize.id,
+    symbol: prize.symbol,
+    prizeRo: prize.ro,
+    prizeEn: prize.en,
+    createdAt: now,
+    stampsRemaining: newStamps
+  });
 });
 
 app.get("/admin", (req, res, next) => {

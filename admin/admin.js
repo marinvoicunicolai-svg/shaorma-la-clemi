@@ -15,6 +15,7 @@
   var state = { categories: [], products: [] };
   var toastTimer = null;
   var codesTimer = null;
+  var loyaltyTimer = null;
   var activeTab = "menu";
 
   var loginView = document.getElementById("login-view");
@@ -32,6 +33,21 @@
   var surpriseSecretField = document.getElementById("surprise-secret-field");
   var surpriseSecretHint = document.getElementById("surprise-secret-hint");
   var reducereNote = document.getElementById("reducere-note");
+  // Fidelitate
+  var loyaltyPanel = document.getElementById("loyalty-panel");
+  var loyaltySearch = document.getElementById("loyalty-search");
+  var loyaltyStatus = document.getElementById("loyalty-status");
+  var loyaltyScanQrBtn = document.getElementById("loyalty-scan-qr");
+  var loyaltyQrWrap = document.getElementById("loyalty-qr-wrap");
+  var loyaltyQrReader = document.getElementById("loyalty-qr-reader");
+  var loyaltyScanQrClose = document.getElementById("loyalty-scan-qr-close");
+  var loyaltyMessage = document.getElementById("loyalty-message");
+  var loyaltyStats = document.getElementById("loyalty-stats");
+  var loyaltyList = document.getElementById("loyalty-list");
+  var loyaltyRefreshBtn = document.getElementById("refresh-loyalty-btn");
+  var loyaltyQrScanner = null;
+  var loyaltyQrScannerRunning = false;
+  var selectedCardId = "";
   var codesList = document.getElementById("codes-list");
   var codesStats = document.getElementById("codes-stats");
   var codesSearch = document.getElementById("codes-search");
@@ -718,15 +734,30 @@
 
   function switchTab(tab, options) {
     options = options || {};
-    activeTab = tab === "codes" ? "codes" : tab === "surprise" ? "surprise" : "menu";
+    activeTab = tab === "codes" ? "codes" : tab === "surprise" ? "surprise" : tab === "loyalty" ? "loyalty" : "menu";
     document.querySelectorAll(".admin-tab").forEach(function (btn) {
       var isActive = btn.getAttribute("data-tab") === activeTab;
       btn.classList.toggle("is-active", isActive);
       btn.setAttribute("aria-selected", isActive ? "true" : "false");
     });
+    if (activeTab !== "codes") {
+      stopQrScanner();
+    }
+    if (activeTab !== "loyalty") {
+      stopLoyaltyQrScanner();
+    }
     menuPanel.hidden = activeTab !== "menu";
     codesPanel.hidden = activeTab !== "codes";
     surprisePanel.hidden = activeTab !== "surprise";
+    loyaltyPanel.hidden = activeTab !== "loyalty";
+
+    if (activeTab === "loyalty") {
+      if (window.location.hash !== "#loyalty") {
+        history.replaceState(null, "", "#loyalty");
+      }
+      loadLoyaltyCards();
+      return;
+    }
 
     if (activeTab === "codes") {
       var targetHash = options.code
@@ -738,8 +769,6 @@
       loadCodes();
       return;
     }
-
-    stopQrScanner();
 
     if (activeTab === "surprise") {
       if (window.location.hash !== "#surprise") {
@@ -805,6 +834,203 @@
       .catch(function (err) {
         showToast(err.message);
       });
+  }
+
+  // ========================================================================
+  // FIDELITATE — admin
+  // ========================================================================
+
+  function showLoyaltyMessage(text, type) {
+    if (!loyaltyMessage) return;
+    loyaltyMessage.textContent = text;
+    loyaltyMessage.className = "message " + (type === "err" ? "err" : "ok");
+    loyaltyMessage.hidden = false;
+    setTimeout(function () { loyaltyMessage.hidden = true; }, 4000);
+  }
+
+  function loadLoyaltyCards() {
+    if (!loyaltyPanel) return;
+    var q = loyaltySearch ? loyaltySearch.value.trim() : "";
+    var status = loyaltyStatus ? loyaltyStatus.value : "all";
+    var url = "/api/loyalty/cards?status=" + encodeURIComponent(status) + "&q=" + encodeURIComponent(q);
+    loyaltyList.innerHTML = '<p class="muted">Se încarcă...</p>';
+    api(url)
+      .then(function (data) {
+        renderLoyaltyCards(data);
+      })
+      .catch(function (err) {
+        loyaltyList.innerHTML = '<p class="error-msg">' + escapeHtml(err.message) + "</p>";
+      });
+  }
+
+  function renderLoyaltyCards(data) {
+    var cards = (data && data.cards) || [];
+    if (loyaltyStats) {
+      loyaltyStats.innerHTML = '<span class="stat"><strong>' + cards.length + "</strong> carduri</span>";
+    }
+    if (!cards.length) {
+      loyaltyList.innerHTML = '<p class="muted">Niciun card găsit.</p>';
+      return;
+    }
+    var html = '<div class="codes-table-wrap"><table class="codes-table"><thead><tr>' +
+      "<th>ID card</th><th>Telefon</th><th>Nume</th><th>Stamp-uri</th><th>Premii</th><th>Ultima stampă</th><th>Acțiuni</th>" +
+      "</tr></thead><tbody>";
+    cards.forEach(function (card) {
+      var isHighlight = selectedCardId && String(card.cardId || "").toUpperCase() === selectedCardId;
+      var stamps = Number(card.stamps || 0);
+      var needed = 5;
+      var canRedeem = stamps >= needed;
+      html += '<tr class="' + (isHighlight ? "is-highlighted" : "") + '">';
+      html += '<td><code class="code-text">' + escapeHtml(card.cardId) + "</code></td>";
+      html += '<td>' + escapeHtml(card.phone || "—") + "</td>";
+      html += '<td>' + escapeHtml(card.customerName || "—") + "</td>";
+      html += '<td>' + stamps + " / " + needed + "</td>";
+      html += '<td>' + Number(card.rewardsEarned || 0) + " câstigate / " + Number(card.rewardsRedeemed || 0) + " folosite</td>";
+      html += '<td class="nowrap">' + escapeHtml(formatDate(card.lastStampAt || card.createdAt)) + "</td>";
+      html += '<td class="actions-cell">';
+      html += '<button type="button" class="btn btn-primary btn-sm js-loyalty-stamp" data-cardid="' + escapeHtml(card.cardId) + '" data-deviceid="' + escapeHtml(card.deviceId || "") + '">+1 stampă</button> ';
+      if (canRedeem) {
+        html += '<button type="button" class="btn btn-outline btn-sm js-loyalty-redeem" data-cardid="' + escapeHtml(card.cardId) + '" data-deviceid="' + escapeHtml(card.deviceId || "") + '">Împlăsește recompensa</button>';
+      } else {
+        html += '<button type="button" class="btn btn-ghost btn-sm" disabled>Stamp-uri insuf.</button>';
+      }
+      html += '<button type="button" class="btn btn-ghost btn-sm js-loyalty-transfer" data-cardid="' + escapeHtml(card.cardId) + '" data-deviceid="' + escapeHtml(card.deviceId || "") + '" data-phone="' + escapeHtml(card.phone || "") + '">Reset dispozitiv</button>';
+      html += '</td>';
+      html += '</tr>';
+    });
+    html += "</tbody></table>";
+    loyaltyList.innerHTML = html + "</div>";
+
+    if (selectedCardId) {
+      var row = loyaltyList.querySelector("tr.is-highlighted");
+      if (row && row.scrollIntoView) {
+        row.scrollIntoView({ block: "center", behavior: "smooth" });
+      }
+    }
+  }
+
+  function addLoyaltyStamp(cardId, deviceId) {
+    if (!cardId) return;
+    api("/api/loyalty/stamp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cardId: cardId, deviceId: deviceId || "", staffNote: "Adaugat manual din admin" })
+    })
+      .then(function () {
+        showToast("Stampă adăugată!");
+        loadLoyaltyCards();
+      })
+      .catch(function (err) {
+        showToast(err.message);
+      });
+  }
+
+  function redeemLoyaltyReward(cardId, deviceId) {
+    if (!cardId || !deviceId) {
+      showLoyaltyMessage("Cardul sau dispozitivul lipsă.", "err");
+      return;
+    }
+    if (!confirm("Împlăsești recompensa pentru cardul " + cardId + "? Stamp-urile se vor reseta.")) {
+      return;
+    }
+    api("/api/loyalty/redeem", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cardId: cardId, deviceId: deviceId })
+    })
+      .then(function (data) {
+        showLoyaltyMessage("Recompensă reivindicată! Cod: " + data.code, "ok");
+        loadLoyaltyCards();
+      })
+      .catch(function (err) {
+        showLoyaltyMessage(err.message, "err");
+      });
+  }
+
+  function transferDevice(cardId, oldDeviceId, phone) {
+    if (!cardId || !phone) {
+      showLoyaltyMessage("Cardul sau telefonul lipsă.", "err");
+      return;
+    }
+    var newDeviceId = prompt("Introdu noul ID de dispozitiv (sau lasă gol pentru a genera unul):");
+    if (newDeviceId === null) return;
+    newDeviceId = String(newDeviceId || "").trim();
+    if (!newDeviceId) {
+      newDeviceId = "dev-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+    }
+    api("/api/loyalty/card/transfer", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cardId: cardId, deviceId: newDeviceId, phone: phone })
+    })
+      .then(function () {
+        showLoyaltyMessage("Dispozitivul a fost resetat pentru cardul " + cardId, "ok");
+        loadLoyaltyCards();
+      })
+      .catch(function (err) {
+        showLoyaltyMessage(err.message, "err");
+      });
+  }
+
+  function stopLoyaltyQrScanner() {
+    if (loyaltyQrWrap) {
+      loyaltyQrWrap.hidden = true;
+    }
+    if (!loyaltyQrScanner) {
+      loyaltyQrScannerRunning = false;
+      return;
+    }
+    var scanner = loyaltyQrScanner;
+    loyaltyQrScanner = null;
+    loyaltyQrScannerRunning = false;
+    scanner.stop().then(function () {
+      try { scanner.clear(); } catch (e) {}
+    }).catch(function () {
+      try { scanner.clear(); } catch (e) {}
+    });
+  }
+
+  function startLoyaltyQrScanner() {
+    if (!loyaltyQrWrap || !loyaltyQrReader) return;
+    if (!window.Html5Qrcode) {
+      showToast("Scannerul QR nu este disponibil.");
+      return;
+    }
+    loyaltyQrWrap.hidden = false;
+    if (loyaltyQrScannerRunning) return;
+    loyaltyQrScanner = new window.Html5Qrcode("loyalty-qr-reader");
+    loyaltyQrScannerRunning = true;
+    var handled = false;
+    loyaltyQrScanner.start(
+      { facingMode: "environment" },
+      { fps: 10, qrbox: { width: 240, height: 240 } },
+      function (decodedText) {
+        if (handled) return;
+        handled = true;
+        stopLoyaltyQrScanner();
+        var text = String(decodedText || "").trim();
+        if (!text) {
+          showLoyaltyMessage("QR gol.", "err");
+          return;
+        }
+        var cardId = text.toUpperCase();
+        if (!/^LOYAL-[A-Z0-9]+$/i.test(cardId)) {
+          showLoyaltyMessage("QR nu contine un ID de card valid: " + escapeHtml(text), "err");
+          return;
+        }
+        selectedCardId = cardId;
+        if (loyaltySearch) loyaltySearch.value = cardId;
+        if (loyaltyStatus) loyaltyStatus.value = "all";
+        loadLoyaltyCards();
+        showLoyaltyMessage("Card scanat: " + cardId, "ok");
+      },
+      function () {}
+    ).catch(function (err) {
+      loyaltyQrScanner = null;
+      loyaltyQrScannerRunning = false;
+      loyaltyQrWrap.hidden = true;
+      showToast("Nu am putut porni camera: " + (err && err.message ? err.message : err));
+    });
   }
 
   function saveSurpriseConfig() {
@@ -972,6 +1198,48 @@
 
   document.getElementById("refresh-surprise-btn").addEventListener("click", loadSurpriseConfig);
   document.getElementById("surprise-save-btn").addEventListener("click", saveSurpriseConfig);
+
+  if (loyaltyRefreshBtn) {
+    loyaltyRefreshBtn.addEventListener("click", loadLoyaltyCards);
+  }
+  if (loyaltySearch) {
+    loyaltySearch.addEventListener("input", function () {
+      clearTimeout(loyaltyTimer);
+      loyaltyTimer = setTimeout(loadLoyaltyCards, 300);
+    });
+    loyaltySearch.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        clearTimeout(loyaltyTimer);
+        loadLoyaltyCards();
+      }
+    });
+  }
+  if (loyaltyStatus) {
+    loyaltyStatus.addEventListener("change", loadLoyaltyCards);
+  }
+  if (loyaltyScanQrBtn) {
+    loyaltyScanQrBtn.addEventListener("click", startLoyaltyQrScanner);
+  }
+  if (loyaltyScanQrClose) {
+    loyaltyScanQrClose.addEventListener("click", stopLoyaltyQrScanner);
+  }
+  if (loyaltyList) {
+    loyaltyList.addEventListener("click", function (e) {
+      var btn = e.target.closest("button");
+      if (!btn) return;
+      var cardId = btn.getAttribute("data-cardid");
+      var deviceId = btn.getAttribute("data-deviceid");
+      var phone = btn.getAttribute("data-phone");
+      if (btn.classList.contains("js-loyalty-stamp")) {
+        addLoyaltyStamp(cardId, deviceId);
+      } else if (btn.classList.contains("js-loyalty-redeem")) {
+        redeemLoyaltyReward(cardId, deviceId);
+      } else if (btn.classList.contains("js-loyalty-transfer")) {
+        transferDevice(cardId, deviceId, phone);
+      }
+    });
+  }
   document.querySelectorAll('input[name="surprise-mode"]').forEach(function (radio) {
     radio.addEventListener("change", toggleOfferFields);
   });
@@ -1069,7 +1337,7 @@
     }
 
     return {
-      tab: tab === "codes" ? "codes" : tab === "surprise" ? "surprise" : "menu",
+      tab: tab === "codes" ? "codes" : tab === "surprise" ? "surprise" : tab === "loyalty" ? "loyalty" : "menu",
       code: code
     };
   }

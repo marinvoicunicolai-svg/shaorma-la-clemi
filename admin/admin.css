@@ -437,7 +437,8 @@ body {
 .stat-unused strong { color: #b45309; }
 .stat-used strong { color: var(--success); }
 
-.codes-filters {
+.codes-filters,
+.loyalty-search {
   display: flex;
   gap: 10px;
   flex-wrap: wrap;
@@ -445,7 +446,9 @@ body {
 }
 
 .codes-filters input,
-.codes-filters select {
+.codes-filters select,
+.loyalty-search input,
+.loyalty-search select {
   padding: 9px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -453,7 +456,8 @@ body {
   background: #fff;
 }
 
-.codes-filters input { flex: 1 1 260px; }
+.codes-filters input,
+.loyalty-search input { flex: 1 1 260px; }
 
 .qr-scan-wrap {
   margin-bottom: 14px;

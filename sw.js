@@ -1,4 +1,4 @@
-var CACHE_NAME = "clemi-static-v13";
+var CACHE_NAME = "clemi-static-v15";
 
 var SHELL = [
   "/",
@@ -11,6 +11,11 @@ var SHELL = [
   "/icon-192.png",
   "/icon-512.png",
   "/manifest.json",
+  "/fidelitate/",
+  "/fidelitate/index.html",
+  "/fidelitate/fidelitate.css",
+  "/fidelitate/qrcode.js",
+  "/fidelitate/fidelitate.js",
   "/surpriza/",
   "/surpriza/index.html",
   "/surpriza/surpriza.css",

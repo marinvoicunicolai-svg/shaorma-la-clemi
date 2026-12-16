@@ -47,6 +47,7 @@
         <button type="button" class="admin-tab is-active" data-tab="menu">Meniu</button>
         <button type="button" class="admin-tab" data-tab="codes">Coduri câștigate</button>
         <button type="button" class="admin-tab" data-tab="surprise">Surpriza Zilei</button>
+        <button type="button" class="admin-tab" data-tab="loyalty">Fidelitate</button>
       </nav>
 
       <div id="toast" class="toast" hidden></div>
@@ -267,6 +268,37 @@
             <button type="button" id="surprise-save-btn" class="btn btn-primary">Salvează configurația</button>
           </div>
         </div>
+      </section>
+
+      <section id="loyalty-panel" hidden>
+        <div class="toolbar">
+          <h2>Carduri Fidelitate</h2>
+          <button type="button" id="refresh-loyalty-btn" class="btn btn-ghost btn-sm">Reîncarcă</button>
+        </div>
+
+        <div class="loyalty-search">
+          <input type="search" id="loyalty-search" placeholder="Caută după telefon sau ID card...">
+          <select id="loyalty-status">
+            <option value="all">Toate cardurile</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </select>
+          <button type="button" id="loyalty-scan-qr" class="btn btn-primary btn-sm">Scanează QR client</button>
+        </div>
+
+        <div id="loyalty-qr-wrap" class="qr-scan-wrap" hidden>
+          <div class="qr-scan-head">
+            <strong>Scanează QR de pe telefonul clientului</strong>
+            <button type="button" id="loyalty-scan-qr-close" class="btn btn-ghost btn-sm">Închide</button>
+          </div>
+          <div id="loyalty-qr-reader" class="qr-reader"></div>
+          <p class="muted small">Îndreaptă camera spre codul QR afișat de client.</p>
+        </div>
+
+        <div id="loyalty-message" class="message" role="alert" hidden></div>
+
+        <div id="loyalty-stats" class="codes-stats"></div>
+        <div id="loyalty-list" class="codes-list"></div>
       </section>
     </main>
   </div>
