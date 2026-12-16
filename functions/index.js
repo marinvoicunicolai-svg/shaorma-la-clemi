@@ -1053,8 +1053,9 @@ app.post("/api/loyalty/card/link", async (req, res) => {
     if (!cardSnap.empty) {
       const doc = cardSnap.docs[0];
       cardId = doc.id;
-      await doc.ref.update({ phone, customerName });
-      row = { ...doc.data(), phone, customerName };
+      const nextName = customerName || String(doc.data().customerName || "");
+      await doc.ref.update({ phone, customerName: nextName });
+      row = { ...doc.data(), phone, customerName: nextName };
     } else {
       cardId = generateCardId();
       row = {

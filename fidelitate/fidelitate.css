@@ -275,6 +275,36 @@ h2 { margin-top: 12px; font-size: clamp(1.8rem, 6.4vw, 3rem); line-height: 1.04;
 
 /* Actions */
 .actions { max-width: 420px; margin: 0 auto 24px; display: flex; flex-direction: column; gap: 10px; }
+.link-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.link-form .field { display: flex; flex-direction: column; gap: 6px; text-align: left; }
+.link-form .field-label {
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.link-form input {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--panel-2);
+  color: var(--cream);
+  font: inherit;
+  font-size: 0.95rem;
+}
+.link-form input::placeholder { color: var(--muted-2); }
+.link-form input:focus { outline: 2px solid var(--gold); outline-offset: 1px; border-color: var(--gold); }
+.link-form input[readonly] { opacity: 0.7; cursor: not-allowed; }
 .btn {
   display: inline-flex;
   align-items: center;

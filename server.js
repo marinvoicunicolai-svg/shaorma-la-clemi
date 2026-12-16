@@ -934,8 +934,8 @@ app.post("/api/loyalty/card/link", (req, res) => {
   } else {
     try {
       db.prepare(
-        "UPDATE loyalty_cards SET phone = ?, customer_name = COALESCE(?, customer_name) WHERE card_id = ?"
-      ).run(phone, customerName, row.card_id);
+        "UPDATE loyalty_cards SET phone = ?, customer_name = CASE WHEN ? <> '' THEN ? ELSE customer_name END WHERE card_id = ?"
+      ).run(phone, customerName, customerName, row.card_id);
     } catch (err) {
       // Ignore update errors on older DBs.
     }

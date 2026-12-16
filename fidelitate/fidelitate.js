@@ -8,6 +8,9 @@
   var STORAGE_KEY = "clemi-lang";
   var currentLang = "ro";
 
+  var linkForm = document.getElementById("link-form");
+  var linkNameInput = document.getElementById("link-name");
+  var linkPhoneInput = document.getElementById("link-phone");
   var btnLinkPhone = document.getElementById("btn-link-phone");
   var btnRedeem = document.getElementById("btn-redeem");
   var stampsRow = document.getElementById("stamps-row");
@@ -25,6 +28,12 @@
   var deviceId = "";
   var cardId = "";
   var stampsNeededVal = 5;
+  var currentCustomerName = "";
+
+  function renderCardName() {
+    if (!cardNameDisplay) return;
+    cardNameDisplay.textContent = currentCustomerName || "Client";
+  }
 
   function pad2(n) { return n < 10 ? "0" + n : String(n); }
 
@@ -54,6 +63,7 @@
       btn.classList.toggle("is-active", active);
       btn.setAttribute("aria-pressed", active ? "true" : "false");
     });
+    renderCardName();
   }
 
   function showMessage(text, type) {
@@ -117,10 +127,8 @@
     deviceId = card.deviceId || "";
 
     if (cardIdValue) cardIdValue.textContent = cardId || "—";
-    if (cardNameDisplay) {
-      var name = card.customerName || "Client";
-      cardNameDisplay.textContent = name;
-    }
+    currentCustomerName = String(card.customerName || "").trim();
+    renderCardName();
     if (infoStamps) infoStamps.textContent = card.stamps || 0;
     if (infoRewards) infoRewards.textContent = card.rewardsEarned || 0;
     if (infoRedeemed) infoRedeemed.textContent = card.rewardsRedeemed || 0;
@@ -139,14 +147,22 @@
       }
     }
 
-    //     // Telefonul neadaugat - butonul de linkare ramane vizibil
-    if (btnLinkPhone) {
-      if (!card.phone) {
-        btnLinkPhone.hidden = false;
+    // Formularul de legare ramane vizibil pana cand cardul are telefon si nume.
+    if (linkForm) {
+      var hasPhone = Boolean(card.phone);
+      var hasName = Boolean(currentCustomerName);
+      if (!hasPhone || !hasName) {
+        linkForm.hidden = false;
+        if (linkPhoneInput) {
+          linkPhoneInput.value = card.phone || "";
+          linkPhoneInput.readOnly = hasPhone;
+        }
+        if (linkNameInput) {
+          linkNameInput.value = currentCustomerName;
+        }
+        if (btnLinkPhone) btnLinkPhone.disabled = false;
       } else {
-        btnLinkPhone.hidden = true;
-        btnLinkPhone.textContent = currentLang === "en" ? "Phone linked" : "Telefonul este adaugat";
-        btnLinkPhone.disabled = true;
+        linkForm.hidden = true;
       }
     }
 
@@ -184,25 +200,31 @@
       });
   }
 
-  function linkPhone() {
-    var phone = prompt(currentLang === "en" ? "Enter your phone number:" : "Introdu numarul de telefon:");
-    if (!phone) return;
-    var trimmed = phone.replace(/[^\d+]/g, "").trim();
-    if (!trimmed) {
+  function linkPhone(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    var phone = linkPhoneInput ? linkPhoneInput.value.replace(/[^\d+]/g, "").trim() : "";
+    var customerName = linkNameInput ? linkNameInput.value.trim().slice(0, 120) : "";
+    if (!phone || !/\d/.test(phone)) {
       showMessage(currentLang === "en" ? "Invalid phone number." : "Numar de telefon invalid.", "err");
       return;
     }
+    if (!customerName) {
+      showMessage(currentLang === "en" ? "Please enter your name." : "Te rog introdu numele.", "err");
+      return;
+    }
+    if (btnLinkPhone) btnLinkPhone.disabled = true;
     api("/api/loyalty/card/link", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ deviceId: deviceId, phone: trimmed })
+      body: JSON.stringify({ deviceId: deviceId, phone: phone, customerName: customerName })
     })
-      .then(function (data) {
-        try { localStorage.setItem(PHONE_LINKED_KEY, "1"); } catch (e) {}
-        showMessage(currentLang === "en" ? "Phone linked to card!" : "Numarul de telefon a fost adaugat!", "ok");
+      .then(function () {
+        try { localStorage.setItem(PHONE_LINKED_KEY, "1"); } catch (err) {}
+        showMessage(currentLang === "en" ? "Card saved!" : "Cardul a fost salvat!", "ok");
         loadCard();
       })
       .catch(function (err) {
+        if (btnLinkPhone) btnLinkPhone.disabled = false;
         showMessage(err.message, "err");
       });
   }
@@ -242,7 +264,7 @@
       });
     });
 
-    if (btnLinkPhone) btnLinkPhone.addEventListener("click", linkPhone);
+    if (linkForm) linkForm.addEventListener("submit", linkPhone);
     if (btnRedeem) btnRedeem.addEventListener("click", redeem);
 
     loadCard();

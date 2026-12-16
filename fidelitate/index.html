@@ -58,7 +58,7 @@
           </div>
           <div class="card-holder">
             <span class="card-label"><span data-en="Card holder">Detinator card</span></span>
-            <span class="card-name" id="card-name-display" data-en="Client"><span>Client</span></span>
+            <span class="card-name" id="card-name-display">Client</span>
           </div>
           <div class="card-stamps">
             <span class="card-label"><span data-en="Stamps">Stamp-uri</span></span>
@@ -84,9 +84,19 @@
 
       <!-- Actiuni -->
       <div class="actions">
-        <button type="button" class="btn btn-primary btn-full" id="btn-link-phone">
-          <span data-en="Add phone number">Adauga numarul de telefon</span>
-        </button>
+        <form id="link-form" class="link-form" novalidate hidden>
+          <label class="field">
+            <span class="field-label" data-en="Name / surname">Nume / Prenume</span>
+            <input type="text" id="link-name" name="customerName" maxlength="120" autocomplete="name" required placeholder="ex: Andrei Popescu">
+          </label>
+          <label class="field">
+            <span class="field-label" data-en="Phone number">Număr de telefon</span>
+            <input type="tel" id="link-phone" name="phone" inputmode="tel" autocomplete="tel" required placeholder="07xx xxx xxx">
+          </label>
+          <button type="submit" class="btn btn-primary btn-full" id="btn-link-phone">
+            <span data-en="Save card">Salvează cardul</span>
+          </button>
+        </form>
         <button type="button" class="btn btn-outline btn-full" id="btn-redeem" disabled>
           <span data-en="Claim free shaorma">Implasteaza shaorma gratuita</span>
         </button>

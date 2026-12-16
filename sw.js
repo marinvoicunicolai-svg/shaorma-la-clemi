@@ -1,4 +1,4 @@
-var CACHE_NAME = "clemi-static-v15";
+var CACHE_NAME = "clemi-static-v16";
 
 var SHELL = [
   "/",
